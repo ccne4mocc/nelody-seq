@@ -737,8 +737,6 @@ mod tests {
         }
     }
 
-    // ---- regression tests for the mathematical/musical review ------------------------------
-
     fn base(kind: Mode) -> GenParams {
         GenParams { kind, probability: 1.0, ..GenParams::default() }
     }
