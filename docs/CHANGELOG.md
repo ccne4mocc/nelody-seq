@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2 — MIDI export folder fix
+
+- MIDI export defaults to a writable per-user folder (`~/Music/nelody-seq`, or
+  `%USERPROFILE%\Music\nelody-seq` on Windows) instead of the host process working directory. The
+  folder is editable in Settings and stored in the user settings file; custom saved folders are
+  preserved, a saved value that only repeats the legacy working directory is treated as unset, and
+  a folder that cannot be written falls back to the per-user default and then the system temp
+  folder.
+
 ## 1.0.1 — Documentation release
 
 Documentation and packaging only; plug-in behaviour is unchanged from 1.0.0.

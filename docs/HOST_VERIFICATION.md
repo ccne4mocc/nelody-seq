@@ -6,19 +6,22 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 
 ## Build under test
 
-- Version: 1.0.1 (documentation-only release; code and results below are unchanged from 1.0.0)
+- Version: 1.0.2
 - Bundles: `target/bundled/nelody-seq.clap`, `target/bundled/nelody-seq.vst3`
 - Build command: `cargo xtask bundle nelody-seq --release`
-- Date: 2026-11-03
+- Date: 2026-11-28
+
+The automated checks below were re-run for 1.0.2. The manual host rows below were recorded against
+the 1.0.0 code and have not been re-run for 1.0.2.
 
 ## Automated checks
 
 | Check | Result | Notes |
 |---|---|---|
-| `cargo test --lib` | **pass** | 183 passed, 0 ignored (2026-11-03). |
+| `cargo test --lib` | **pass** | 195 passed, 0 ignored (2026-11-28, Rust 1.99). |
 | Carla CLAP discovery | **pass** | `carla-discovery-native CLAP .clap` reports the expected name, label and 75 input parameters. |
 | Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
-| CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped**. The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
+| CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-28). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
 | Shared-library resolution | **pass** | `ldd -r` on the `.clap` and VST3 `.so`: no unresolved symbols or missing libraries. Hard dependencies are libc/libm/libgcc/libfontconfig plus their transitive libraries. |
 | VST3 validator | not run | `pluginval` is not installed on the test machine. |
 
@@ -39,6 +42,6 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 Run every row in `RELEASE_CHECKLIST.md` and record `pass`, `fail` or `n/a` with a note. Do not
 promote a row to **verified** from a scan alone.
 
-The `Bundles` workflow builds Linux and Windows artifacts on `v*` tags and can also be dispatched
-manually. The Windows artifacts are still unverified; no real Windows or Wine run has been recorded
-for this plug-in. macOS is not configured.
+The `Build` workflow runs tests on Linux and Windows on pushes to `main` and pull requests, and
+builds Linux and Windows artifacts on `v*` tags or manual dispatch. The Windows artifacts are still
+unverified; no real Windows or Wine run has been recorded for this plug-in. macOS is not configured.

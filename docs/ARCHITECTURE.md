@@ -181,8 +181,11 @@ same tick, so a retrigger cannot cut the incoming note. With `nts` on the file a
 loop end so one iteration cannot leak its detune into the next. The EXPORT MIDI button sits in the
 bottom-right corner of the main window, under the MIDI history; its status line sits beside
 it. Settings keeps only the export folder, stored in user-global settings, created if missing,
-and opened after a successful write. Because CLAP/VST3 expose no project-path API, the
-first-run default is the host process working directory.
+and opened after a successful write. An empty setting follows a writable per-user default
+(`~/Music/nelody-seq`, `%USERPROFILE%\Music\nelody-seq` on Windows); a stored path equal to the
+current process working directory (the value 1.0.x persisted on close) is treated as unset, and a
+folder that cannot be written falls back to the per-user default and then the system temp folder.
+Because CLAP/VST3 expose no project-path API, the host process working directory is never used.
 
 ## Parameters
 
@@ -243,7 +246,8 @@ variation comes from Generate, Randomize and the knobs.
   parameters, so they are persisted but not automatable.
 - **User-global settings** live in `src/globals.rs` at `$XDG_CONFIG_HOME/nelody-seq/settings.json`
   (or `$HOME/.config/nelody-seq/settings.json`, `%APPDATA%` on Windows): theme, editor scale and
-  MIDI export folder only. Loaded at editor open, written on a 750 ms debounce and forced on
+  MIDI export folder only. The export folder stays unset unless the user chooses one, so it
+  follows the per-user default. Loaded at editor open, written on a 750 ms debounce and forced on
   editor close. The fresh default palette is **Forest**; a stored global theme or the project's
   `theme` parameter overrides it.
 - **The MIDI history ring is not persisted**: it is performance state, cleared by a restart.

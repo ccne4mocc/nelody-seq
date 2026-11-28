@@ -14,7 +14,7 @@ pub(crate) struct GlobalSettings {
     pub theme: Option<usize>,
     /// Editor scale factor as the host reports it; `None` means "follow the system".
     pub scale: Option<f32>,
-    /// Last folder used for MIDI export. `None` means the host process working directory.
+    /// Last folder used for MIDI export. `None` means the per-user default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub midi_dir: Option<String>,
 }
@@ -34,6 +34,36 @@ pub(crate) fn config_path_display() -> String {
     config_path()
         .map(|p| p.display().to_string())
         .unwrap_or_else(|| "unavailable (no HOME/XDG_CONFIG_HOME)".to_string())
+}
+
+/// Writable per-user folder for MIDI exports. Existing versions defaulted to the host process
+/// working directory, which can be a read-only install folder such as `C:\Program Files\...`.
+/// Without an absolute home folder there is no writable user space, so the system temp folder is
+/// the last resort.
+pub(crate) fn default_midi_dir() -> PathBuf {
+    default_midi_dir_for_home(user_home())
+}
+
+pub(crate) fn temp_midi_dir() -> PathBuf {
+    std::env::temp_dir().join(env!("CARGO_PKG_NAME"))
+}
+
+fn default_midi_dir_for_home(home: Option<PathBuf>) -> PathBuf {
+    midi_dir_for_home(home).unwrap_or_else(temp_midi_dir)
+}
+
+pub(crate) fn user_home() -> Option<PathBuf> {
+    #[cfg(windows)]
+    let home = std::env::var_os("USERPROFILE");
+    #[cfg(not(windows))]
+    let home = std::env::var_os("HOME");
+    home.map(PathBuf::from)
+        .filter(|h| !h.as_os_str().is_empty() && h.is_absolute())
+}
+
+fn midi_dir_for_home(home: Option<PathBuf>) -> Option<PathBuf> {
+    home.filter(|h| !h.as_os_str().is_empty() && h.is_absolute())
+        .map(|h| h.join("Music").join(env!("CARGO_PKG_NAME")))
 }
 
 pub(crate) fn load() -> GlobalSettings {
@@ -109,5 +139,50 @@ mod tests {
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
         let Some(home) = expected_home else { return };
         assert_eq!(path, home.join("nelody-seq").join("settings.json"));
+    }
+
+    #[test]
+    fn the_default_midi_folder_is_user_space_and_plugin_specific() {
+        let home = std::env::temp_dir().join("home").join("kira");
+        assert_eq!(
+            midi_dir_for_home(Some(home.clone())),
+            Some(home.join("Music").join(env!("CARGO_PKG_NAME")))
+        );
+        assert_eq!(midi_dir_for_home(None), None);
+        assert_eq!(midi_dir_for_home(Some(PathBuf::new())), None);
+        assert_eq!(midi_dir_for_home(Some(PathBuf::from("relative"))), None);
+    }
+
+    #[test]
+    fn the_default_midi_folder_falls_back_to_temp_without_a_home() {
+        assert_eq!(default_midi_dir_for_home(None), temp_midi_dir());
+        assert_eq!(default_midi_dir_for_home(Some(PathBuf::from("relative"))), temp_midi_dir());
+    }
+
+    #[test]
+    fn an_existing_settings_value_keeps_its_export_folder() {
+        let json = r#"{"theme":2,"scale":1.0,"midi_dir":"C:\\Users\\kira\\Music\\nelody-seq"}"#;
+        let mut settings: GlobalSettings = serde_json::from_str(json).unwrap();
+        assert_eq!(
+            settings.midi_dir.as_deref(),
+            Some(r"C:\Users\kira\Music\nelody-seq")
+        );
+        settings.theme = Some(1);
+        let round_tripped = serde_json::to_string(&settings).unwrap();
+        let back: GlobalSettings = serde_json::from_str(&round_tripped).unwrap();
+        assert_eq!(back.theme, Some(1));
+        assert_eq!(
+            back.midi_dir.as_deref(),
+            Some(r"C:\Users\kira\Music\nelody-seq")
+        );
+
+        let custom = String::from(r"D:\Exports\nelody");
+        let with_custom = GlobalSettings {
+            midi_dir: Some(custom.clone()),
+            ..GlobalSettings::default()
+        };
+        let back: GlobalSettings =
+            serde_json::from_str(&serde_json::to_string(&with_custom).unwrap()).unwrap();
+        assert_eq!(back.midi_dir, Some(custom));
     }
 }

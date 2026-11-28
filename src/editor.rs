@@ -19,7 +19,7 @@ use slint::platform::WindowEvent;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use slint_baseview::{default_gl_config, Size, SlintWindow, WindowHandle, WindowOpenOptions, WindowScalePolicy};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -140,11 +140,35 @@ fn global_settings(
     p: &MelodyParams,
     scale: f32,
     midi_dir: &Mutex<String>,
+    folder_touched: bool,
+    migrated_from: Option<&str>,
 ) -> globals::GlobalSettings {
+    let disk = globals::load();
+    let current = midi_dir.lock().map(|d| d.clone()).unwrap_or_default();
     globals::GlobalSettings {
         theme: Some(p.theme.value().to_index()),
         scale: if scale > 0.0 { Some(scale) } else { None },
-        midi_dir: midi_dir.lock().ok().map(|d| d.clone()).filter(|d| !d.trim().is_empty()),
+        midi_dir: midi_dir_to_save(folder_touched, current, disk.midi_dir.clone(), migrated_from),
+    }
+}
+
+/// An editor that never touched the folder must not erase a path another instance set. A legacy
+/// value is removed only while the file still holds exactly that legacy value.
+fn midi_dir_to_save(
+    touched: bool,
+    current: String,
+    disk: Option<String>,
+    migrated_from: Option<&str>,
+) -> Option<String> {
+    let current = current.trim();
+    if touched {
+        return (!current.is_empty()).then(|| current.to_string());
+    }
+    match (migrated_from, disk) {
+        (Some(legacy), Some(disk)) if Path::new(disk.trim()) == Path::new(legacy) => None,
+        (Some(_), Some(disk)) => Some(disk),
+        (Some(_), None) => None,
+        (None, disk) => disk.filter(|d| !d.trim().is_empty()),
     }
 }
 struct SlintEditorHandle {
@@ -153,6 +177,8 @@ struct SlintEditorHandle {
     shared: Arc<Shared>,
     scale: Arc<AtomicU32>,
     midi_dir: Arc<Mutex<String>>,
+    folder_touched: Arc<AtomicBool>,
+    migrated_from: Option<String>,
 }
 unsafe impl Send for SlintEditorHandle {}
 impl Drop for SlintEditorHandle {
@@ -162,6 +188,8 @@ impl Drop for SlintEditorHandle {
             &self.params,
             f32::from_bits(self.scale.load(Relaxed)),
             &self.midi_dir,
+            self.folder_touched.load(Relaxed),
+            self.migrated_from.as_deref(),
         ));
         self.shared.text_focus.store(false, Relaxed);
         if let Ok(mut queue) = self.shared.key_queue.lock() { queue.clear(); }
@@ -637,13 +665,8 @@ fn note_label(n: i32) -> String {
 }
 
 /// Write one generated loop to `folder` and return the file path. Editor thread only.
-fn write_midi_file(p: &MelodyParams, bpm: f64, folder: &str) -> Result<PathBuf, String> {
-    let folder = folder.trim();
-    if folder.is_empty() {
-        return Err("set an export folder first".to_string());
-    }
-    let folder = PathBuf::from(folder);
-    std::fs::create_dir_all(&folder).map_err(|e| format!("create {}: {e}", folder.display()))?;
+fn write_midi_file(p: &MelodyParams, bpm: f64, folder: &str) -> Result<(PathBuf, bool), String> {
+    let configured = export_folder(folder);
 
     let gen = p.gen_params();
     let mut edit_view = crate::edits::EditView::default();
@@ -663,10 +686,94 @@ fn write_midi_file(p: &MelodyParams, bpm: f64, folder: &str) -> Result<PathBuf, 
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let path = folder.join(format!("nelody-seq-{stamp}.mid"));
-    std::fs::write(&path, midi_export::smf(&pattern, p, &settings))
-        .map_err(|e| format!("write {}: {e}", path.display()))?;
+    let name = format!("nelody-seq-{stamp}.mid");
+    let bytes = midi_export::smf(&pattern, p, &settings);
+    write_with_fallback(
+        &configured,
+        &globals::default_midi_dir(),
+        &globals::temp_midi_dir(),
+        &name,
+        &bytes,
+    )
+}
+
+/// Write `bytes` into the configured folder, then the per-user default, then the system temp
+/// folder. Duplicate paths are attempted once. Returns the file path and whether a fallback was
+/// used.
+fn write_with_fallback(
+    configured: &Path,
+    fallback: &Path,
+    temp: &Path,
+    name: &str,
+    bytes: &[u8],
+) -> Result<(PathBuf, bool), String> {
+    let attempts = [configured, fallback, temp];
+    let mut first_error: Option<String> = None;
+    let mut last_error: Option<String> = None;
+    for (index, folder) in attempts.iter().enumerate() {
+        if index > 0 && attempts[..index].contains(folder) {
+            continue;
+        }
+        match write_into(folder, name, bytes) {
+            Ok(path) => return Ok((path, index > 0)),
+            Err(error) => {
+                if first_error.is_none() {
+                    first_error = Some(error.clone());
+                }
+                last_error = Some(error);
+            }
+        }
+    }
+    match (first_error, last_error) {
+        (Some(first), Some(last)) if first != last => {
+            Err(format!("{first}; fallback folders also failed: {last}"))
+        }
+        (Some(first), _) => Err(first),
+        _ => Err("could not write the MIDI file".to_string()),
+    }
+}
+
+fn write_into(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(folder).map_err(|e| format!("create {}: {e}", folder.display()))?;
+    let path = folder.join(name);
+    std::fs::write(&path, bytes).map_err(|e| format!("write {}: {e}", path.display()))?;
     Ok(path)
+}
+
+/// A stored folder is kept verbatim unless it is the literal legacy default: the process working
+/// directory that 1.0.x persisted on close. That value is treated as unset and is removed on the
+/// next save. Returns the folder plus the migrated legacy value, if any.
+fn configured_midi_dir(stored: Option<String>) -> (String, Option<String>) {
+    let Some(folder) = stored.filter(|d| !d.trim().is_empty()) else {
+        return (String::new(), None);
+    };
+    let folder = folder.trim().to_string();
+    if is_legacy_working_directory(&folder) {
+        (String::new(), Some(folder))
+    } else {
+        (folder, None)
+    }
+}
+
+fn is_legacy_working_directory(folder: &str) -> bool {
+    std::env::current_dir()
+        .ok()
+        .is_some_and(|cwd| Path::new(folder) == cwd)
+}
+
+/// The folder an export writes to: an empty setting means the per-user default.
+fn export_folder(configured: &str) -> PathBuf {
+    let configured = configured.trim();
+    if configured.is_empty() {
+        return globals::default_midi_dir();
+    }
+    if configured == "~" {
+        if let Some(home) = globals::user_home() { return home; }
+    }
+    if let Some(rest) = configured.strip_prefix("~/").or_else(|| configured.strip_prefix("~\\")) {
+        if let Some(home) = globals::user_home() { return home.join(rest); }
+    }
+    PathBuf::from(configured)
 }
 
 fn open_folder(path: &Path) {
@@ -961,15 +1068,12 @@ impl Editor for SlintEditor {
         self.shared.text_focus.store(false, Relaxed);
         if let Ok(mut queue) = self.shared.key_queue.lock() { queue.clear(); }
         let scale = stored.scale.filter(|s| *s > 0.0).unwrap_or_else(|| f32::from_bits(self.scale.load(Relaxed)));
-        let midi_dir = Arc::new(Mutex::new(
-            stored
-                .midi_dir
-                .clone()
-                .filter(|d| !d.trim().is_empty())
-                .unwrap_or_else(|| {
-                    std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default()
-                }),
-        ));
+        let (initial_midi_dir, migrated_from) = configured_midi_dir(stored.midi_dir.clone());
+        let midi_dir = Arc::new(Mutex::new(initial_midi_dir));
+        let folder_touched = Arc::new(AtomicBool::new(false));
+        let setup_folder_touched = folder_touched.clone();
+        let update_folder_touched = folder_touched.clone();
+        let update_migrated_from = migrated_from.clone();
         let setup_midi_dir = midi_dir.clone();
         let update_midi_dir = midi_dir.clone();
         let mod_rects = Arc::new(Mutex::new(Vec::<ModRect>::new()));
@@ -994,7 +1098,10 @@ impl Editor for SlintEditor {
         let setup = move |h: &slint_baseview::SlintWindowHandler<AppWindow>, _w: &mut slint_baseview::Window| {
             let ui = h.component();
             let folder = setup_midi_dir.lock().map(|d| d.clone()).unwrap_or_default();
-            ui.set_midi_folder(SharedString::from(folder.as_str()));
+            ui.set_midi_folder(SharedString::from(folder));
+            ui.set_midi_folder_placeholder(SharedString::from(
+                globals::default_midi_dir().display().to_string(),
+            ));
             {
                 let (p, c) = (setup_params.clone(), setup_ctx.clone());
                 ui.on_apply_preset(move |index| apply_preset(&c, &p, index));
@@ -1280,11 +1387,21 @@ impl Editor for SlintEditor {
                 ui.on_toggle_round_steps(move || set(&c, &p.round_steps, !p.round_steps.value()));
             }
             {
-                let (p, dir, scale) = (setup_params.clone(), setup_midi_dir.clone(), setup_scale.clone());
+                let (p, dir, scale, touched) = (
+                    setup_params.clone(),
+                    setup_midi_dir.clone(),
+                    setup_scale.clone(),
+                    setup_folder_touched.clone(),
+                );
+                let weak = ui.as_weak();
                 ui.on_set_midi_folder(move |value| {
                     let text = value.trim().to_string();
                     if let Ok(mut current) = dir.lock() { *current = text; }
-                    globals::save(&global_settings(&p, f32::from_bits(scale.load(Relaxed)), &dir));
+                    touched.store(true, Relaxed);
+                    globals::save(&global_settings(&p, f32::from_bits(scale.load(Relaxed)), &dir, true, None));
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_export_status(SharedString::new());
+                    }
                 });
             }
             {
@@ -1292,18 +1409,30 @@ impl Editor for SlintEditor {
                 let weak = ui.as_weak();
                 ui.on_export_midi(move || {
                     let folder = dir.lock().map(|d| d.clone()).unwrap_or_default();
+                    let attempted = if folder.trim().is_empty() { "default folder" } else { "configured folder" };
                     let bpm = match shared.tempo_bits.load(Relaxed) {
                         0 => 120.0,
                         bits => f32::from_bits(bits) as f64,
                     };
                     let status = match write_midi_file(&p, bpm, &folder) {
-                        Ok(path) => {
-                            open_folder(Path::new(&folder));
+                        Ok((path, used_fallback)) => {
+                            let used = path
+                                .parent()
+                                .map(Path::to_path_buf)
+                                .unwrap_or_else(|| PathBuf::from("."));
+                            open_folder(&used);
                             let name = path
                                 .file_name()
                                 .map(|n| n.to_string_lossy().into_owned())
                                 .unwrap_or_else(|| path.display().to_string());
-                            format!("Exported {name}")
+                            if used_fallback {
+                                format!(
+                                    "Exported {name} to {} ({attempted} could not be written)",
+                                    used.display()
+                                )
+                            } else {
+                                format!("Exported {name} to {}", used.display())
+                            }
                         }
                         Err(e) => format!("Export failed: {e}"),
                     };
@@ -1383,7 +1512,7 @@ impl Editor for SlintEditor {
                 palette.set_text(rgb(colors[10])); palette.set_text_muted(rgb(colors[11])); palette.set_border(rgb(colors[12]));
                 palette.set_cell_off(rgb(colors[13])); palette.set_on_accent(rgb(colors[14]));
                 ui.set_theme_index(theme_index);
-                globals::save(&global_settings(p, update_scale, &update_midi_dir));
+                globals::save(&global_settings(p, update_scale, &update_midi_dir, update_folder_touched.load(Relaxed), update_migrated_from.as_deref()));
             }
             let ceiling = p.step_ceiling() as f32;
             ui.set_max_steps(ceiling);
@@ -1610,6 +1739,8 @@ impl Editor for SlintEditor {
             shared: self.shared.clone(),
             scale: self.scale.clone(),
             midi_dir,
+            folder_touched,
+            migrated_from,
         })
     }
     fn size(&self) -> (u32, u32) { (WIDTH, HEIGHT) }
@@ -1637,6 +1768,151 @@ impl Editor for SlintEditor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("nelody-seq-{tag}-{}-{nanos}", std::process::id()))
+    }
+
+    #[test]
+    fn an_empty_export_folder_uses_the_per_user_default_without_pinning_it() {
+        let default = globals::default_midi_dir();
+        assert_eq!(configured_midi_dir(None), (String::new(), None));
+        assert_eq!(configured_midi_dir(Some("   ".into())), (String::new(), None));
+        assert_eq!(export_folder(""), default);
+        assert_eq!(export_folder("\t "), default);
+        // A blank field must stay absent from the settings file instead of pinning the default.
+        let p = MelodyParams::default();
+        let dir = Mutex::new(String::new());
+        assert_eq!(global_settings(&p, 1.0, &dir, true, None).midi_dir, None);
+    }
+
+    #[test]
+    fn a_stored_export_folder_is_kept_verbatim() {
+        let stored = r"C:\Users\kira\Music\nelody seq".to_string();
+        assert_eq!(configured_midi_dir(Some(stored.clone())), (stored.clone(), None));
+        assert_eq!(export_folder(&stored), PathBuf::from(&stored));
+        assert_eq!(configured_midi_dir(None), (String::new(), None));
+        assert_eq!(configured_midi_dir(Some("   ".into())), (String::new(), None));
+        // Whitespace around a real path is trimmed before it is stored or exported.
+        assert_eq!(
+            configured_midi_dir(Some("  /tmp/exports  ".into())),
+            ("/tmp/exports".to_string(), None)
+        );
+        assert_eq!(
+            export_folder("  /tmp/exports  "),
+            PathBuf::from("/tmp/exports")
+        );
+    }
+
+    #[test]
+    fn a_legacy_working_directory_is_not_kept_as_a_choice() {
+        let cwd = std::env::current_dir().unwrap().display().to_string();
+        assert_eq!(configured_midi_dir(Some(cwd.clone())), (String::new(), Some(cwd)));
+    }
+
+    #[test]
+    fn a_tilde_folder_expands_to_the_home_directory() {
+        let Some(home) = globals::user_home() else { return; };
+        assert_eq!(export_folder("~/Music"), home.join("Music"));
+        assert_eq!(export_folder("~"), home);
+    }
+
+    #[test]
+    fn an_untouched_editor_keeps_a_folder_set_by_another_instance() {
+        assert_eq!(
+            midi_dir_to_save(false, String::new(), Some(r"D:\Exports".into()), None),
+            Some(r"D:\Exports".into())
+        );
+        assert_eq!(
+            midi_dir_to_save(false, r"C:\Mine".into(), Some(r"D:\Exports".into()), None),
+            Some(r"D:\Exports".into())
+        );
+        assert_eq!(
+            midi_dir_to_save(true, String::new(), Some(r"D:\Exports".into()), None),
+            None
+        );
+        assert_eq!(
+            midi_dir_to_save(true, r"C:\Mine".into(), Some(r"D:\Exports".into()), None),
+            Some(r"C:\Mine".into())
+        );
+        assert_eq!(
+            midi_dir_to_save(false, String::new(), Some("legacy".into()), Some("legacy")),
+            None
+        );
+        assert_eq!(
+            midi_dir_to_save(false, String::new(), Some(r"D:\Exports".into()), Some("legacy")),
+            Some(r"D:\Exports".into())
+        );
+        assert_eq!(midi_dir_to_save(false, String::new(), None, Some("legacy")), None);
+    }
+
+    #[test]
+    fn export_uses_the_configured_folder_when_writable() {
+        let root = temp_root("writable");
+        let folder = root.join("exports");
+        let (path, used_fallback) = write_with_fallback(
+            &folder,
+            &root.join("default"),
+            &root.join("temp"),
+            "take.mid",
+            b"MThd",
+        )
+        .expect("a writable folder must export");
+        assert!(!used_fallback);
+        assert_eq!(path, folder.join("take.mid"));
+        assert_eq!(std::fs::read(&path).unwrap(), b"MThd");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn export_falls_back_to_the_per_user_default_when_the_configured_folder_is_unwritable() {
+        let root = temp_root("blocked");
+        std::fs::create_dir_all(&root).unwrap();
+        let blocked = root.join("not-a-folder");
+        std::fs::write(&blocked, b"occupied").unwrap();
+        let fallback = root.join("default");
+        let (path, used_fallback) =
+            write_with_fallback(&blocked, &fallback, &root.join("temp"), "take.mid", b"MThd")
+                .expect("a blocked folder must fall back");
+        assert!(used_fallback);
+        assert_eq!(path, fallback.join("take.mid"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn export_falls_back_to_temp_when_the_per_user_default_also_fails() {
+        let root = temp_root("temp-tier");
+        std::fs::create_dir_all(&root).unwrap();
+        let configured = root.join("blocked");
+        let fallback = root.join("also-blocked");
+        std::fs::write(&configured, b"occupied").unwrap();
+        std::fs::write(&fallback, b"occupied").unwrap();
+        let temp = root.join("temp");
+        let (path, used_fallback) =
+            write_with_fallback(&configured, &fallback, &temp, "take.mid", b"MThd")
+                .expect("the temp folder must accept the file");
+        assert!(used_fallback);
+        assert_eq!(path, temp.join("take.mid"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn export_falls_back_when_the_configured_file_cannot_be_written() {
+        let root = temp_root("file-collision");
+        let configured = root.join("exports");
+        std::fs::create_dir_all(configured.join("take.mid")).unwrap();
+        let fallback = root.join("default");
+        let (path, used_fallback) =
+            write_with_fallback(&configured, &fallback, &root.join("temp"), "take.mid", b"MThd")
+                .expect("a name collision must fall back");
+        assert!(used_fallback);
+        assert_eq!(path, fallback.join("take.mid"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn per_mode_pulse_limits_stay_inside_the_grid() {

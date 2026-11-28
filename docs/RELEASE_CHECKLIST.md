@@ -47,8 +47,8 @@ Run this against a clean checkout of the release commit. Record host/API/OS resu
 ## 4. Known limitations to document
 
 - [ ] Runtime LFO modulation is not written back to host parameters or MIDI export.
-- [ ] MIDI export uses the process working directory by default; there is no host project-path
-      API.
+- [ ] MIDI export defaults to `~/Music/nelody-seq` (`%USERPROFILE%\Music\nelody-seq` on Windows);
+      there is no host project-path API.
 - [ ] The plug-in is a MIDI generator effect and needs an instrument after it.
 
 ## 5. Artifacts and notes

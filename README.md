@@ -132,7 +132,7 @@ I highly recommend to work with your LFOs in your DAW.
 
 ## Build
 
-Requirements: Rust 1.88 or newer, a C/C++ build toolchain, and the usual Slint windowing
+Requirements: Rust 1.90 or newer, a C/C++ build toolchain, and the usual Slint windowing
 dependencies on Linux.
 
 ```sh
@@ -162,11 +162,12 @@ instance.
 - `clap-validator` passes 33 tests with 11 skipped and 0 failures on the pinned `nice-plug` fork.
   `pluginval` has not been run.
 - The Linux bundles build and their shared libraries resolve cleanly. Windows bundles are built
-  by the `Bundles` workflow on `v*` tags or manual dispatch, but have not been verified on real
+  by the `Build` workflow on `v*` tags or manual dispatch, but have not been verified on real
   hardware; macOS is not configured.
 - Fixed UI size (860×697).
-- MIDI export writes one loop and uses the plug-in process working directory, not the DAW project
-  path.
+- MIDI export writes one loop into `~/Music/nelody-seq` (`%USERPROFILE%\Music\nelody-seq` on
+  Windows) by default; the folder is editable in Settings and stored with the user settings.
+  There is no host project-path API.
 - Microtiming is step-wide and only positive delays are scheduled.
 
 ## Project layout

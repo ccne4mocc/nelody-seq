@@ -1125,7 +1125,8 @@ export component AppWindow inherits Window {
     in property <string> settings-path: "";
     in property <string> credit-author: "";
     in property <string> credit-github: "";
-    in property <string> midi-folder: "";
+    in-out property <string> midi-folder: "";
+    in property <string> midi-folder-placeholder: "";
     // DAW track hosting this instance; empty when the host does not report one.
     in property <string> track-name: "";
     // Any text field with keyboard focus. Rust reads this each frame (see `keys.rs`).
@@ -2449,12 +2450,22 @@ export component AppWindow inherits Window {
                 background: Theme.control; border-width: 1px; border-color: Theme.border;
                 midi-input := TextInput {
                     x: 6px; width: parent.width - 12px; height: parent.height;
-                    text: root.midi-folder; color: Theme.text; font-size: 9px;
+                    text <=> root.midi-folder; color: Theme.text; font-size: 9px;
                     vertical-alignment: center;
                     edited => { root.set-midi-folder(self.text); }
                     accepted => { root.set-midi-folder(self.text); }
                 }
+                // Slint's TextInput has no placeholder-text, so draw the default path over
+                // an empty field instead. Text takes no pointer events, so clicks reach the input.
+                Text {
+                    x: 8px; width: parent.width - 16px; height: parent.height;
+                    text: root.midi-folder == "" && !midi-input.has-focus ? root.midi-folder-placeholder : "";
+                    color: Theme.text-muted; font-size: 9px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
+            Text { text: root.export-status != "" ? root.export-status : "Click to edit; empty uses the per-user default."; color: Theme.text-muted; font-size: 9px; wrap: word-wrap; }
             // Push the contact block to the bottom of the panel; the controls stay top-aligned.
             Rectangle { vertical-stretch: 1; }
             // Credit rows are flush; this nested layout removes the inter-row spacing.
