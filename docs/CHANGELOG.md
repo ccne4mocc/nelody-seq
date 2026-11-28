@@ -1,13 +1,7 @@
 # Changelog
 
-## 1.0.2 — MIDI export folder fix
+## 1.0.3 — UI polish
 
-- MIDI export defaults to a writable per-user folder (`~/Music/nelody-seq`, or
-  `%USERPROFILE%\Music\nelody-seq` on Windows) instead of the host process working directory. The
-  folder is editable in Settings and stored in the user settings file; custom saved folders are
-  preserved, a saved value that only repeats the legacy working directory is treated as unset, and
-  a folder that cannot be written falls back to the per-user default and then the system temp
-  folder.
 - The LFO rack and modulation matrix are hidden pending a rework of that UI. The LFO parameters,
   links and audio path are unchanged, and existing project links keep modulating.
 - Sketch and Lava palette values were corrected so composed text pairs pass WCAG AA: Sketch's
@@ -27,6 +21,19 @@
   mouse.
 - The history roll draws a playhead at the newest edge, and note heights have a floor so wide
   pitch ranges and short windows still read as notes.
+- Generate has one authored bloom animation, and a closed Settings drawer leaves the tab order.
+- The history roll and the drawing are linked by a signal x-ray: a step highlights the matching
+  drawing mark, and a drawing mark highlights its history cell.
+- Added `DESIGN.md` to document the visual system.
+
+## 1.0.2 — MIDI export folder fix
+
+- MIDI export defaults to a writable per-user folder (`~/Music/nelody-seq`, or
+  `%USERPROFILE%\Music\nelody-seq` on Windows) instead of the host process working directory. The
+  folder is editable in Settings and stored in the user settings file; custom saved folders are
+  preserved, a saved value that only repeats the legacy working directory is treated as unset, and
+  a folder that cannot be written falls back to the per-user default and then the system temp
+  folder.
 
 ## 1.0.1 — Documentation release
 

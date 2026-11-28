@@ -6,19 +6,19 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 
 ## Build under test
 
-- Version: 1.0.2
+- Version: 1.0.3
 - Bundles: `target/bundled/nelody-seq.clap`, `target/bundled/nelody-seq.vst3`
 - Build command: `cargo xtask bundle nelody-seq --release`
 - Date: 2026-11-28
 
-The automated checks below were re-run for 1.0.2. The manual host rows below were recorded against
-the 1.0.0 code and have not been re-run for 1.0.2.
+The automated checks below were re-run for 1.0.3. The manual host rows below were recorded against
+the 1.0.0 code and have not been re-run for 1.0.3.
 
 ## Automated checks
 
 | Check | Result | Notes |
 |---|---|---|
-| `cargo test --lib` | **pass** | 195 passed, 0 ignored (2026-11-28, Rust 1.99). |
+| `cargo test --lib` | **pass** | 200 passed, 1 ignored (2026-11-28, Rust 1.99). |
 | Carla CLAP discovery | **pass** | `carla-discovery-native CLAP .clap` reports the expected name, label and 75 input parameters. |
 | Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
 | CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-28). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
