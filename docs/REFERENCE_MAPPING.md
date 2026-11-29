@@ -31,38 +31,38 @@ index 14 because the melody modes build the non-acid half of that split.
 | Acid | Acid Random · Acid Euclid · Acid Markov · Acid Motif · Acid Shift Register | 5 |
 | **Total** | | **30** |
 
-| Index | nelody seq mode | Group | Origin | View in nelody seq |
+| Index (host/display) | nelody seq mode | Group | Origin | View in nelody seq |
 |---:|---|---|---|---|
 | 0 | Euclidean | Rhythm | nrum seq Euclidean (per-lane rings) collapsed to one ring + contour walk by 1/φ | Necklace ring, filled hit polygon, playhead hand |
-| 1 | Golomb Ruler | Number Theory | `_nMelody_old` Golomb | Ruler marks with every inter-mark gap as an arc |
-| 2 | Logistic Map | Chaos / Physics | `_nMelody_old` Logistic | Parabola + the orbit points; onsets are top-k peaks, pitch reads a delayed orbit sample |
-| 3 | Eulerian Walk | Geometric | `_nMelody_old` Euler | Directed graph, Hierholzer circuit, rest vertex R |
-| 4 | Arnold Circle Map | Chaos / Physics | `_nMelody_old` CircleMap | Phasor: outer circle, inner θ circle, unwrapped phase spiral |
-| 5 | Mozart Dice | Stochastic | `_nMelody_old` Dice (11-cell bank) | One cell per bar, rolled pitch as bar height; one die spans cells 0,2,…,10 and `density` is transposition jitter |
-| 6 | Tonnetz Walk | Music Theory | nrum seq Markov position filled by the melody project's Tonnetz | P/L/R lattice with visited triangles filled, walk line, note-name nodes |
-| 7 | Cellular Automaton | Cellular | nrum seq Cellular on one ring | CA space-time rings, selected generation solid, playhead column |
-| 8 | Markov Walk | Stochastic | nrum seq Markov over the 7-degree melody graph | Graph over rest + 7 degrees, taken edges drawn; single-octave degree path, slot 0 = tonic |
-| 9 | Oscillator / Phase | Rhythm | nrum seq Oscillator re-purposed: the sampled curve IS the pitch contour | Waveform curve + step dots + contour + playhead column; Euclid places the onsets |
-| 10 | L-System Grammar | Rhythm | Both (nrum seq wording, `_nMelody_old` A/B contour mapping) | A/B word strip with A=bar/B=dot, contour over it |
-| 11 | Xenakis Sieve | Number Theory | nrum seq Sieve with degree-per-residue-class melody | Three residue-class rows with member dots, mask shows which survive |
-| 12 | Fibonacci / Sturmian | Number Theory | nrum seq Fibonacci turned melodic | Staircase of floor((i+1)α), onsets marked |
-| 13 | Bernoulli | Stochastic | nrum seq Bernoulli | Coin dots: hits on the contour, misses on the baseline |
-| 14 | Acid Random | Acid | `_nMelody_old` AcidRandom | Acid piano roll |
-| 15 | Acid Euclid | Acid | `_nMelody_old` AcidEuclid (nesting Euclid for flags) | Acid piano roll |
-| 16 | Acid Markov | Acid | nrum seq Markov position filled by the melody project's transition chains | Acid piano roll |
-| 17 | Acid Motif | Acid | `_nMelody_old` AcidMotif (mutating repeats) | Acid piano roll |
-| 18 | Acid Shift Register | Acid |Both lineage: nrum seq L-System slot, `_nMelody_old` register distillation | Acid piano roll (register fields as rows) |
+| 1 | Oscillator / Phase | Rhythm | nrum seq Oscillator re-purposed: the sampled curve IS the pitch contour | Waveform curve + step dots + contour + playhead column; Euclid places the onsets |
+| 2 | L-System Grammar | Rhythm | Both (nrum seq wording, `_nMelody_old` A/B contour mapping) | A/B word strip with A=bar/B=dot, contour over it |
+| 3 | Mozart Dice | Stochastic | `_nMelody_old` Dice (11-cell bank) | One cell per bar, rolled pitch as bar height; one die spans cells 0,2,…,10 and `density` is transposition jitter |
+| 4 | Markov Walk | Stochastic | nrum seq Markov over the 7-degree melody graph | Graph over rest + 7 degrees, taken edges drawn; single-octave degree path, slot 0 = tonic |
+| 5 | Bernoulli | Stochastic | nrum seq Bernoulli | Coin dots: hits on the contour, misses on the baseline |
+| 6 | Brownian Walk | Stochastic | New wave: reflected random walk | Walk path + onset dots; Gaussian step σ = 0.01 + 0.2·density, `phase` = start position (no drift) |
+| 7 | Lévy Flight | Stochastic | New wave: heavy-tailed walk | Walk path + onset dots; Pareto α = 2 − 1.5·density, min step 0.02 + 0.06·density, folded |
+| 8 | Logistic Map | Chaos / Physics | `_nMelody_old` Logistic | Parabola + the orbit points; onsets are top-k peaks, pitch reads a delayed orbit sample |
+| 9 | Arnold Circle Map | Chaos / Physics | `_nMelody_old` CircleMap | Phasor: outer circle, inner θ circle, unwrapped phase spiral |
+| 10 | Tent Map | Chaos / Physics | New wave: piecewise-linear map | Tent map + orbit/onset dots; μ = 1 + 0.99·density, pitch reads a delayed orbit sample |
+| 11 | Hénon Map | Chaos / Physics | New wave: 2-D attractor | 2-D attractor scatter; a = 1 + 0.4·density, b = 0.3, move-size onsets, y pitch |
+| 12 | Cellular Automaton | Cellular | nrum seq Cellular on one ring | CA space-time rings, selected generation solid, playhead column |
+| 13 | Life-like CA | Cellular | nrum seq Life mode, adapted to one melodic line | 16×8 torus grid with live cells; `pulses` = warm-up generations, `ca_rule` selects Life/HighLife/Seeds/Day & Night/Dense, `symmetry` selects the seed shape. Each step reads one column; live rows become a scale-degree slot and population drives accent |
+| 14 | Eulerian Walk | Geometric | `_nMelody_old` Euler | Directed graph, Hierholzer circuit, rest vertex R |
+| 15 | Hilbert Curve | Geometric | New wave: space-filling curve | 2-D Hilbert order grid/path |
+| 16 | Golomb Ruler | Number Theory | `_nMelody_old` Golomb | Ruler marks with every inter-mark gap as an arc |
+| 17 | Xenakis Sieve | Number Theory | nrum seq Sieve with degree-per-residue-class melody | Three residue-class rows with member dots, mask shows which survive |
+| 18 | Fibonacci / Sturmian | Number Theory | nrum seq Fibonacci turned melodic | Staircase of floor((i+1)α), onsets marked |
 | 19 | Thue-Morse | Number Theory | New wave: automatic sequence | Binary word strip + Nørgård infinity-series contour; onsets spread evenly over the 1s, `phase`/seed/variation slide the window |
 | 20 | Rudin-Shapiro | Number Theory | New wave: automatic sequence | Binary word strip + index contour; onsets spread evenly over the 1s, `phase`/seed/variation slide the window |
-| 21 | Brownian Walk | Stochastic | New wave: reflected random walk | Walk path + onset dots; Gaussian step σ = 0.01 + 0.2·density, `phase` = start position (no drift) |
-| 22 | Lévy Flight | Stochastic | New wave: heavy-tailed walk | Walk path + onset dots; Pareto α = 2 − 1.5·density, min step 0.02 + 0.06·density, folded |
-| 23 | Tent Map | Chaos / Physics | New wave: piecewise-linear map | Tent map + orbit/onset dots; μ = 1 + 0.99·density, pitch reads a delayed orbit sample |
-| 24 | Hénon Map | Chaos / Physics | New wave: 2-D attractor | 2-D attractor scatter; a = 1 + 0.4·density, b = 0.3, move-size onsets, y pitch |
-| 25 | Arpeggiator | Music Theory | New wave: chord-tone arp | Diatonic piano roll (single-octave degree path): degrees 1-3-5-7 of the selected scale/tuning |
-| 26 | Walking Bass | Music Theory | New wave: chord + chromatic approach | Absolute piano roll; ping-pong chord tones on even steps, chromatic approach on the weak step, `phase` = approach side |
-| 27 | Hilbert Curve | Geometric | New wave: space-filling curve | 2-D Hilbert order grid/path |
-| 28 | Ulam Spiral Primes | Number Theory | New wave: prime spiral | 2-D Ulam spiral with prime/hit marks; starts at integer `1 + round(64·phase) + round(64·seed) + 5·variation` |
-| 29 | Life-like CA | Cellular | nrum seq Life mode, adapted to one melodic line | 16×8 torus grid with live cells; `pulses` = warm-up generations, `ca_rule` selects Life/HighLife/Seeds/Day & Night/Dense, `symmetry` selects the seed shape. Each step reads one column; live rows become a scale-degree slot and population drives accent |
+| 21 | Ulam Spiral Primes | Number Theory | New wave: prime spiral | 2-D Ulam spiral with prime/hit marks; starts at integer `1 + round(64·phase) + round(64·seed) + 5·variation` |
+| 22 | Tonnetz Walk | Music Theory | nrum seq Markov position filled by the melody project's Tonnetz | P/L/R lattice with visited triangles filled, walk line, note-name nodes |
+| 23 | Arpeggiator | Music Theory | New wave: chord-tone arp | Diatonic piano roll (single-octave degree path): degrees 1-3-5-7 of the selected scale/tuning |
+| 24 | Walking Bass | Music Theory | New wave: chord + chromatic approach | Absolute piano roll; ping-pong chord tones on even steps, chromatic approach on the weak step, `phase` = approach side |
+| 25 | Acid Random | Acid | `_nMelody_old` AcidRandom | Acid piano roll |
+| 26 | Acid Euclid | Acid | `_nMelody_old` AcidEuclid (nesting Euclid for flags) | Acid piano roll |
+| 27 | Acid Markov | Acid | nrum seq Markov position filled by the melody project's transition chains | Acid piano roll |
+| 28 | Acid Motif | Acid | `_nMelody_old` AcidMotif (mutating repeats) | Acid piano roll |
+| 29 | Acid Shift Register | Acid |Both lineage: nrum seq L-System slot, `_nMelody_old` register distillation | Acid piano roll (register fields as rows) |
 
 Everything else in nelody seq's UI is either the nrum seq design untouched (header, generate/
 randomize buttons, clock row, settings slide-in, credits, scope chips, 860×840 fixed window)

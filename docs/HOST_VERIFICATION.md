@@ -6,22 +6,22 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 
 ## Build under test
 
-- Version: 1.0.5
+- Version: 1.0.6
 - Bundles: `target/bundled/nelody-seq.clap`, `target/bundled/nelody-seq.vst3`
 - Build command: `cargo xtask bundle nelody-seq --release`
 - Date: 2026-11-29
 
-The automated checks below were re-run for 1.0.5. The manual host rows below were recorded against
-the 1.0.0 code and have not been re-run for 1.0.5.
+The automated checks below were re-run for 1.0.6. The manual host rows below were recorded against
+the 1.0.0 code and have not been re-run for 1.0.6.
 
 ## Automated checks
 
 | Check | Result | Notes |
 |---|---|---|
-| `cargo test --lib` | **pass** | 200 passed, 1 ignored (2026-11-28, Rust 1.99). |
-| Carla CLAP discovery | **pass** | `carla-discovery-native CLAP .clap` reports the expected name, label and 75 input parameters. |
+| `cargo test --lib` | **pass** | 220 passed, 2 ignored (2026-11-29, Rust 1.99). |
+| Carla CLAP discovery | **pass** | `carla-discovery-native CLAP target/bundled/nelody-seq.clap` reports name `nelody seq`, label `com.nelodyseq.nelodyseq`, category `utility`, 75 input parameters and one MIDI out. |
 | Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
-| CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-28). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
+| CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-29). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
 | Shared-library resolution | **pass** | `ldd -r` on the `.clap` and VST3 `.so`: no unresolved symbols or missing libraries. Hard dependencies are libc/libm/libgcc/libfontconfig plus their transitive libraries. |
 | VST3 validator | not run | `pluginval` is not installed on the test machine. |
 

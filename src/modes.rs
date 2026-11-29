@@ -10,38 +10,39 @@ use nice_plug::prelude::Enum;
 #[derive(Enum, PartialEq, Eq, Clone, Copy, Debug)]
 pub enum Mode {
     #[id = "euclidean"] #[name = "Euclidean"] Euclidean,
-    #[id = "golomb"] #[name = "Golomb Ruler"] Golomb,
-    #[id = "logistic"] #[name = "Logistic Map"] Logistic,
-    #[id = "eulerian"] #[name = "Eulerian Walk"] Eulerian,
-    #[id = "circle_map"] #[name = "Arnold Circle Map"] CircleMap,
-    #[id = "dice"] #[name = "Mozart Dice"] Dice,
-    #[id = "tonnetz"] #[name = "Tonnetz Walk"] Tonnetz,
-    #[id = "cellular"] #[name = "Cellular Automaton"] Cellular,
-    #[id = "markov"] #[name = "Markov Walk"] Markov,
     #[id = "oscillator"] #[name = "Oscillator / Phase"] Oscillator,
     #[id = "l_system"] #[name = "L-System Grammar"] LSystem,
+    #[id = "dice"] #[name = "Mozart Dice"] Dice,
+    #[id = "markov"] #[name = "Markov Walk"] Markov,
+    #[id = "bernoulli"] #[name = "Probabilistic (Bernoulli)"] Bernoulli,
+    #[id = "brownian"] #[name = "Brownian Walk"] Brownian,
+    #[id = "levy_flight"] #[name = "Lévy Flight"] LevyFlight,
+    #[id = "logistic"] #[name = "Logistic Map"] Logistic,
+    #[id = "circle_map"] #[name = "Arnold Circle Map"] CircleMap,
+    #[id = "tent_map"] #[name = "Tent Map"] TentMap,
+    #[id = "henon_map"] #[name = "Hénon Map"] HenonMap,
+    #[id = "cellular"] #[name = "Cellular Automaton"] Cellular,
+    #[id = "life"] #[name = "Life-like CA"] Life,
+    #[id = "eulerian"] #[name = "Eulerian Walk"] Eulerian,
+    #[id = "hilbert_curve"] #[name = "Hilbert Curve"] HilbertCurve,
+    #[id = "golomb"] #[name = "Golomb Ruler"] Golomb,
     #[id = "sieve"] #[name = "Xenakis Sieve"] Sieve,
     #[id = "fibonacci"] #[name = "Fibonacci / Sturmian"] Fibonacci,
-    #[id = "bernoulli"] #[name = "Probabilistic (Bernoulli)"] Bernoulli,
+    #[id = "thue_morse"] #[name = "Thue-Morse"] ThueMorse,
+    #[id = "rudin_shapiro"] #[name = "Rudin-Shapiro"] RudinShapiro,
+    #[id = "ulam_primes"] #[name = "Ulam Spiral Primes"] UlamPrimes,
+    #[id = "tonnetz"] #[name = "Tonnetz Walk"] Tonnetz,
+    #[id = "arpeggiator"] #[name = "Arpeggiator"] Arpeggiator,
+    #[id = "walking_bass"] #[name = "Walking Bass"] WalkingBass,
     #[id = "acid_random"] #[name = "Acid Random"] AcidRandom,
     #[id = "acid_euclid"] #[name = "Acid Euclid"] AcidEuclid,
     #[id = "acid_markov"] #[name = "Acid Markov"] AcidMarkov,
     #[id = "acid_motif"] #[name = "Acid Motif"] AcidMotif,
     #[id = "acid_shift"] #[name = "Acid Shift Register"] AcidShift,
-    #[id = "thue_morse"] #[name = "Thue-Morse"] ThueMorse,
-    #[id = "rudin_shapiro"] #[name = "Rudin-Shapiro"] RudinShapiro,
-    #[id = "brownian"] #[name = "Brownian Walk"] Brownian,
-    #[id = "levy_flight"] #[name = "Lévy Flight"] LevyFlight,
-    #[id = "tent_map"] #[name = "Tent Map"] TentMap,
-    #[id = "henon_map"] #[name = "Hénon Map"] HenonMap,
-    #[id = "arpeggiator"] #[name = "Arpeggiator"] Arpeggiator,
-    #[id = "walking_bass"] #[name = "Walking Bass"] WalkingBass,
-    #[id = "hilbert_curve"] #[name = "Hilbert Curve"] HilbertCurve,
-    #[id = "ulam_primes"] #[name = "Ulam Spiral Primes"] UlamPrimes,
-    #[id = "life"] #[name = "Life-like CA"] Life,
 }
 
-/// Presentation-only grouping; `Mode` indices remain the stable project contract.
+/// Presentation grouping; the `Mode` enum follows this same order, and stable `#[id]` values
+/// remain the project-state contract.
 ///
 /// Labels and order are shared with nrum seq's `modes::GROUPS`: Rhythm, Stochastic, Chaos /
 /// Physics, Fractal, Cellular, Geometric, Number Theory, Music Theory, Acid. An empty group
@@ -112,7 +113,7 @@ impl Mode {
         )
     }
 
-    /// Presentation group; independent of the stable host index.
+    /// Presentation group; the host enum follows this group order.
     pub fn group(self) -> ModeGroup {
         match self {
             Self::Euclidean => ModeGroup::Rhythm,
@@ -139,7 +140,8 @@ impl Mode {
         }
     }
 
-    /// Drawn order: grouped by `group().rank()`, then host index. The header wheel steps this order.
+    /// Host/display order: grouped by `group().rank()`, then host index. The enum is stored in
+    /// this order, so the host parameter, the selector and the rail all walk the same list.
     pub fn display_order() -> Vec<Mode> {
         let mut modes: Vec<Mode> = (0..<Mode as Enum>::variants().len()).map(Mode::from_index).collect();
         modes.sort_by_key(|m| (m.group().rank(), m.to_index()));
@@ -289,4 +291,15 @@ mod tests {
         let changes = order.windows(2).filter(|w| w[0].group() != w[1].group()).count();
         assert_eq!(changes, 7);
     }
+    #[test]
+    fn host_order_is_the_numbered_rail() {
+        let order = Mode::display_order();
+        assert_eq!(order, Mode::all().collect::<Vec<_>>());
+        assert_eq!(order.last(), Some(&Mode::AcidShift));
+        assert_eq!(Mode::AcidShift.to_index(), 29, "the rail ends at 30");
+        let ids = <Mode as Enum>::ids().expect("mode ids are the host contract");
+        assert_eq!(ids[Mode::Euclidean.to_index()], "euclidean");
+        assert_eq!(ids[Mode::AcidShift.to_index()], "acid_shift");
+    }
+
 }

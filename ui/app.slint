@@ -33,6 +33,8 @@ export global Type {
     // The active generator name on the field banner.
     // The one poster-size reading on the banner.
     out property <length> poster: 34px;
+    // The two utility-footer counts.
+    out property <length> numeral: 22px;
     // Secondary banner labels.
     out property <length> mode: 13px;
     // Panel headings inside drawers and the settings sheet.
@@ -206,6 +208,8 @@ component OptSlider inherits Rectangle {
     in property <Opt> opt;
     // Strip index used to address the shared editing session. The caller passes 0..25.
     in property <int> index: -1;
+    // The utility footer sets the counts as numerals: no rail, no handle, one hairline at the foot.
+    in property <bool> readout: false;
     // Non-negative values are registered as modulation drop targets.
     in property <int> mod-target: -1;
     in property <string> hint: "Drag or scroll to set " + root.opt.label + " · double-click to type";
@@ -229,7 +233,7 @@ component OptSlider inherits Rectangle {
             ModRegistry.register(root.mod-target, root.visible, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
         }
     }
-    height: 27px;
+    height: root.readout ? 32px : 27px;
     border-radius: 0px; background: transparent;
     out property <bool> editing: root.index >= 0 && OptEdit.index == root.index;
     property <bool> focus-pending: false;
@@ -259,16 +263,17 @@ component OptSlider inherits Rectangle {
     }
 
     // Phase Field fader: a 4px measured rail with one square phosphor handle.
+    // The footer readout trades both for the count and one hairline at the foot.
     property <float> value01: Math.clamp((root.opt.value - root.opt.min) / Math.max(root.opt.max - root.opt.min, 0.0001), 0, 1);
-    Rectangle { x: 0px; y: 19px; width: parent.width; height: 4px; background: Theme.border; }
-    Rectangle { x: 0px; y: 19px; width: parent.width * root.value01; height: 4px; background: Theme.c1; }
-    Rectangle {
+    if !root.readout: Rectangle { x: 0px; y: 19px; width: parent.width; height: 4px; background: Theme.border; }
+    if !root.readout: Rectangle { x: 0px; y: 19px; width: parent.width * root.value01; height: 4px; background: Theme.c1; }
+    if !root.readout: Rectangle {
         x: Math.max(0px, Math.min(parent.width - 10px, parent.width * root.value01 - 5px));
         y: 16px; width: 10px; height: 10px;
         background: Theme.c1; border-width: 2px; border-color: Theme.bg1;
     }
     // Second, thinner bar: base → current modulated value, with a band for the linked LFO depth.
-    if root.modview.linked: Rectangle {
+    if !root.readout && root.modview.linked: Rectangle {
         x: parent.width * root.mod-band-low;
         y: 18px;
         width: parent.width * Math.max(0, root.mod-band-high - root.mod-band-low);
@@ -276,7 +281,7 @@ component OptSlider inherits Rectangle {
         background: Theme.c3;
         opacity: 0.25;
     }
-    if root.modview.linked: Rectangle {
+    if !root.readout && root.modview.linked: Rectangle {
         x: parent.width * Math.min(root.mod-base01, root.mod-value01);
         y: 19px;
         width: parent.width * Math.abs(root.mod-value01 - root.mod-base01);
@@ -284,12 +289,27 @@ component OptSlider inherits Rectangle {
         background: Theme.c3;
         opacity: 0.95;
     }
-    if root.modview.linked: Rectangle {
+    if !root.readout && root.modview.linked: Rectangle {
         x: Math.max(0px, Math.min(parent.width - 2px, parent.width * root.mod-value01 - 1px));
         y: 16px; width: 2px; height: 10px;
         background: Theme.hi;
     }
-    if root.editing: Rectangle { x: 0px; y: 25px; width: parent.width; height: 1px; background: Theme.c1; }
+    // A linked readout keeps the flat rule: the band turns its segment amber and the red tick
+    // marks the current value, without reintroducing a handle.
+    if root.readout: Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border; }
+    if root.readout && root.modview.linked: Rectangle {
+        x: parent.width * root.mod-band-low;
+        y: parent.height - 1px;
+        width: parent.width * Math.max(0, root.mod-band-high - root.mod-band-low);
+        height: 1px;
+        background: Theme.c3;
+    }
+    if root.readout && root.modview.linked: Rectangle {
+        x: Math.max(0px, Math.min(parent.width - 2px, parent.width * root.mod-value01 - 1px));
+        y: parent.height - 4px; width: 2px; height: 3px;
+        background: Theme.hi;
+    }
+    if root.editing: Rectangle { x: 0px; y: parent.height - 2px; width: parent.width; height: 1px; background: Theme.c1; }
     ta := TouchArea {
         pointer-event(e) => {
             if (root.hint != "") {
@@ -356,7 +376,7 @@ component OptSlider inherits Rectangle {
         entry := TextInput {
             x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
             text: OptEdit.draft;
-            color: Theme.text; font-size: Type.value;
+            color: Theme.text; font-size: root.readout ? Type.slider-value : Type.value;
             horizontal-alignment: right; vertical-alignment: center;
             edited => { OptEdit.draft = self.text; }
             accepted => { root.commit-entry(); }
@@ -458,8 +478,19 @@ component OptSlider inherits Rectangle {
             }
         }
     }
-    Text { x: 0px; y: 2px; width: parent.width - 62px; height: 14px; text: root.opt.label; color: Theme.text-muted; font-size: Type.slider-label; letter-spacing: 0.8px; vertical-alignment: center; }
-    Text { x: parent.width - 60px; y: 2px; width: 60px; height: 14px; text: root.opt.text; color: Theme.text; font-size: Type.slider-value; horizontal-alignment: right; vertical-alignment: center; }
+    // The footer counts are read left under their label: a 9px caption over a 22px light numeral.
+    if root.readout: Text {
+        x: 0px; y: 0px; width: parent.width; height: 12px;
+        text: root.opt.label; color: Theme.text-muted; font-size: Type.label;
+        letter-spacing: 0.8px; vertical-alignment: center;
+    }
+    if root.readout: Text {
+        x: 0px; y: 10px; width: parent.width; height: 21px;
+        text: root.opt.text; color: Theme.text; font-size: Type.numeral;
+        font-weight: 300; horizontal-alignment: left; vertical-alignment: center;
+    }
+    if !root.readout: Text { x: 0px; y: 2px; width: parent.width - 62px; height: 14px; text: root.opt.label; color: Theme.text-muted; font-size: Type.slider-label; letter-spacing: 0.8px; vertical-alignment: center; }
+    if !root.readout: Text { x: parent.width - 60px; y: 2px; width: 60px; height: 14px; text: root.opt.text; color: Theme.text; font-size: Type.slider-value; horizontal-alignment: right; vertical-alignment: center; }
 }
 // Icon key in the function strip: the same 24px square used by the nrum toolbar.
 component LfoChip inherits Rectangle {
@@ -1705,29 +1736,29 @@ export component AppWindow inherits Window {
     // carries every field.
     pure function shows-param(mode: int, key: int) -> bool {
         if (key == 5) { // osc phase: only modes that actually consume it
-            if (mode >= 19 && mode <= 27) { return true; }
-            return mode == 0 || mode == 1 || mode == 2 || mode == 4 || mode == 7 || mode == 9 || mode == 10 || mode == 11 || mode == 12 || mode == 17 || mode == 18;
+            if (mode == 19 || mode == 20 || mode == 6 || mode == 7 || mode == 10 || mode == 11 || mode == 23 || mode == 24 || mode == 15) { return true; }
+            return mode == 0 || mode == 1 || mode == 2 || mode == 8 || mode == 9 || mode == 12 || mode == 16 || mode == 17 || mode == 18 || mode == 28 || mode == 29;
         }
-        if (key == 6) { return mode == 9 || mode == 8; }        // osc cycles: Oscillator, Markov
-        if (key == 7) { return mode == 7 || mode == 11 || mode == 29; } // CA rule: Cellular, Sieve, Life
+        if (key == 6) { return mode == 1 || mode == 4; }        // osc cycles: Oscillator, Markov
+        if (key == 7) { return mode == 12 || mode == 17 || mode == 13; } // CA rule: Cellular, Sieve, Life
         // symmetry selects the Cellular/Life initial state and the L-system grammar family.
-        if (key == 11) { return mode == 7 || mode == 10 || mode == 29; }
+        if (key == 11) { return mode == 12 || mode == 2 || mode == 13; }
         return true;
     }
     pure function symmetry-label(mode: int) -> string {
-        if (mode == 7) { return "Initial state"; }
-        if (mode == 10) { return "Grammar"; }
+        if (mode == 12) { return "Initial state"; }
+        if (mode == 2) { return "Grammar"; }
         return "Symmetry";
     }
     pure function symmetry-text(mode: int, value: float) -> string {
         let v = Math.round(value);
-        if (mode == 7) {
+        if (mode == 12) {
             if (v == 1) { return "Centre"; }
             if (v == 2) { return "Stripes"; }
             if (v == 3) { return "Solid + gap"; }
             return "Random";
         }
-        if (mode == 10) {
+        if (mode == 2) {
             if (v == 1) { return "Family A"; }
             if (v == 2) { return "Family B"; }
             if (v == 3) { return "Family C"; }
@@ -1738,80 +1769,80 @@ export component AppWindow inherits Window {
     }
     pure function steps-max(mode: int) -> float {
         // Short, closed-form modes do not benefit from four-digit step counts.
-        if (mode == 0 || mode == 6) { return 128; }
-        if (mode >= 14 && mode <= 18) { return 64; }
-        if (mode == 1 || mode == 3 || mode == 12 || mode == 19 || mode == 20 || mode == 27 || mode == 28) { return 256; }
+        if (mode == 0 || mode == 22) { return 128; }
+        if (mode >= 25 && mode <= 29) { return 64; }
+        if (mode == 14 || mode == 15 || mode == 16 || mode == 18 || mode == 19 || mode == 20 || mode == 21) { return 256; }
         return root.max-steps;
     }
     pure function pulses-max(mode: int) -> float {
-        if (mode == 5) { return 3; }     // Mozart dice per bar
-        if (mode == 7) { return 15; }    // cellular generation
-        if (mode == 11) { return 2; }    // sieve union terms
-        if (mode == 17) { return 16; }   // acid motif length
-        if (mode == 25 || mode == 26) { return 4; } // chord tones
-        if (mode == 27) { return 5; }    // Hilbert order
-        if (mode == 29) { return 64; }   // Life warm-up generations
+        if (mode == 3) { return 3; }     // Mozart dice per bar
+        if (mode == 12) { return 15; }   // cellular generation
+        if (mode == 17) { return 2; }    // sieve union terms
+        if (mode == 28) { return 16; }   // acid motif length
+        if (mode == 23 || mode == 24) { return 4; } // chord tones
+        if (mode == 15) { return 5; }    // Hilbert order
+        if (mode == 13) { return 64; }   // Life warm-up generations
         return root.cells;
     }
     pure function pulse-label(mode: int) -> string {
-        if (mode == 1) { return "Order"; }
-        if (mode == 2) { return "Hits"; }
-        if (mode == 3) { return "Degree"; }
-        if (mode == 4) { return "Hits"; }
-        if (mode == 5) { return "Dice"; }
-        if (mode == 6) { return "Span"; }
-        if (mode == 7) { return "Gen"; }
-        if (mode == 8) { return "Activity"; }
+        if (mode == 16) { return "Order"; }
+        if (mode == 8) { return "Hits"; }
+        if (mode == 14) { return "Degree"; }
         if (mode == 9) { return "Hits"; }
-        if (mode == 10) { return "Cutoff"; }
-        if (mode == 11) { return "Terms"; }
-        if (mode == 12) { return "Slope"; }
-        if (mode == 13) { return "Chance"; }
-        if (mode == 14) { return "Notes"; }
-        if (mode == 15) { return "Notes"; }
-        if (mode == 16) { return "Notes"; }
-        if (mode == 17) { return "Motif"; }
-        if (mode == 18) { return "Bits"; }
-        if (mode == 19 || mode == 20 || mode == 21 || mode == 22 || mode == 23 || mode == 24 || mode == 28) { return "Hits"; }
-        if (mode == 25 || mode == 26) { return "Chords"; }
-        if (mode == 27) { return "Order"; }
-        if (mode == 29) { return "Warm-up"; }
+        if (mode == 3) { return "Dice"; }
+        if (mode == 22) { return "Span"; }
+        if (mode == 12) { return "Gen"; }
+        if (mode == 4) { return "Activity"; }
+        if (mode == 1) { return "Hits"; }
+        if (mode == 2) { return "Cutoff"; }
+        if (mode == 17) { return "Terms"; }
+        if (mode == 18) { return "Slope"; }
+        if (mode == 5) { return "Chance"; }
+        if (mode == 25) { return "Notes"; }
+        if (mode == 26) { return "Notes"; }
+        if (mode == 27) { return "Notes"; }
+        if (mode == 28) { return "Motif"; }
+        if (mode == 29) { return "Bits"; }
+        if (mode == 19 || mode == 20 || mode == 6 || mode == 7 || mode == 10 || mode == 11 || mode == 21) { return "Hits"; }
+        if (mode == 23 || mode == 24) { return "Chords"; }
+        if (mode == 15) { return "Order"; }
+        if (mode == 13) { return "Warm-up"; }
         return "Pulses";
     }
     pure function density-label(mode: int) -> string {
-        if (mode == 2) { return "Growth"; }
-        if (mode == 8) { return "Leap"; }
-        if (mode == 13) { return "Chance"; }
-        if (mode == 14 || mode == 15) { return "Bias"; }
-        if (mode == 16) { return "Leap"; }
-        if (mode == 21) { return "Step"; }
-        if (mode == 22) { return "Tail"; }
-        if (mode == 23) { return "Map μ"; }
-        if (mode == 24) { return "Chaos a"; }
-        if (mode == 25 || mode == 27) { return "Gate"; }
-        if (mode == 26) { return "Approach"; }
-        if (mode == 29) { return "Cells"; }
+        if (mode == 8) { return "Growth"; }
+        if (mode == 4) { return "Leap"; }
+        if (mode == 5) { return "Chance"; }
+        if (mode == 25 || mode == 26) { return "Bias"; }
+        if (mode == 27) { return "Leap"; }
+        if (mode == 6) { return "Step"; }
+        if (mode == 7) { return "Tail"; }
+        if (mode == 10) { return "Map μ"; }
+        if (mode == 11) { return "Chaos a"; }
+        if (mode == 23 || mode == 15) { return "Gate"; }
+        if (mode == 24) { return "Approach"; }
+        if (mode == 13) { return "Cells"; }
         return "Density";
     }
     pure function phase-label(mode: int) -> string {
-        if (mode == 4) { return "Coupling"; }
-        if (mode == 8) { return "Step"; }
-        if (mode == 17) { return "Mutate"; }
-        if (mode == 18) { return "Flip"; }
+        if (mode == 9) { return "Coupling"; }
+        if (mode == 4) { return "Step"; }
+        if (mode == 28) { return "Mutate"; }
+        if (mode == 29) { return "Flip"; }
         if (mode == 19 || mode == 20) { return "Offset"; }
-        if (mode == 21 || mode == 22) { return "Drift"; }
-        if (mode == 23 || mode == 24) { return "Init x"; }
-        if (mode == 25 || mode == 26) { return "Dir"; }
-        if (mode == 27) { return "Rotate"; }
+        if (mode == 6 || mode == 7) { return "Drift"; }
+        if (mode == 10 || mode == 11) { return "Init x"; }
+        if (mode == 23 || mode == 24) { return "Dir"; }
+        if (mode == 15) { return "Rotate"; }
         return "Phase";
     }
     pure function osc-label(mode: int) -> string {
-        if (mode == 8) { return "Leap"; }
+        if (mode == 4) { return "Leap"; }
         return "Cycles";
     }
     pure function ca-label(mode: int) -> string {
-        if (mode == 11) { return "Moduli"; }
-        if (mode == 29) { return "Rule"; }
+        if (mode == 17) { return "Moduli"; }
+        if (mode == 13) { return "Rule"; }
         return "CA rule";
     }
     pure function life-rule-name(value: float) -> string {
@@ -1836,35 +1867,35 @@ export component AppWindow inherits Window {
     ];
     property <[string]> mode-help: [
         "Places pulses as evenly as possible around the step ring, then walks the pitch contour by 1/φ per onset. Density thins the onsets; Seed and Phase move the whole necklace.",
-        "Maps the marks of an optimal Golomb ruler onto the bar, so no inter-onset interval repeats. Gap length sets the pitch step, which gives the phrase its wide, non-metrical leaps.",
-        "Iterates x[n+1] = r·x[n]·(1−x[n]) with r set by density. The highest orbit samples become onsets, but the pitch reads a delayed orbit value so peaks do not all become high notes.",
-        "Builds a balanced digraph over a rest plus seven scale degrees, then walks every edge once with Hierholzer's algorithm. The circuit becomes a melody line; unused vertices read as rests.",
-        "Runs the Arnold circle map θ' = θ + Ω − K/2π·sin(2πθ). Pure rotation gives a steady pulse; increasing coupling locks it into a repeating figure. The pitch follows the phase.",
-        "Rolls one to three dice per bar and indexes a bank of eleven one-bar cells, Mozart-style. Each cell carries both a rhythm and a melodic shape.",
-        "Walks P/L/R neo-Riemannian transforms on a Tonnetz lattice and arpeggiates each triad. The panel draws the triangles, so the harmonic path is visible while it plays.",
-        "Runs Wolfram's Rule 30 on a ring, one row per generation. The selected generation becomes the rhythm and the neighbourhood sum becomes the pitch contour.",
-        "A first-order Markov walk over rest and seven scale degrees. Density sets note activity and the oscillator knob sets leapiness; the panel draws the degree graph.",
         "Samples one of eight waveforms at each step. The waveform supplies the pitch contour while the requested hits are placed as a Euclidean rhythm, so the drawn curve is the melody's shape without clustering every onset at a peak.",
         "Rewrites a two-symbol grammar for up to twelve generations and reads the resulting word as contour and rhythm. A favours rising steps, B favours falling ones.",
+        "Rolls one to three dice per bar and indexes a bank of eleven one-bar cells, Mozart-style. Each cell carries both a rhythm and a melodic shape.",
+        "A first-order Markov walk over rest and seven scale degrees. Density sets note activity and the oscillator knob sets leapiness; the panel draws the degree graph.",
+        "Flips an independent Bernoulli coin per step. Density is the onset probability and each onset gets a seeded pitch class, so the line is unstable by design.",
+        "A reflected random walk. Density sets the step size, Phase adds drift, and the largest moves become onsets while the walk itself is the pitch contour.",
+        "A reflected Lévy flight: mostly small steps with heavy-tailed jumps. Density controls how heavy the tail is; jumps are the onsets.",
+        "Iterates x[n+1] = r·x[n]·(1−x[n]) with r set by density. The highest orbit samples become onsets, but the pitch reads a delayed orbit value so peaks do not all become high notes.",
+        "Runs the Arnold circle map θ' = θ + Ω − K/2π·sin(2πθ). Pure rotation gives a steady pulse; increasing coupling locks it into a repeating figure. The pitch follows the phase.",
+        "The tent map x' = μ·min(x,1−x). Density raises μ toward chaos, Phase sets the initial x, and the orbit is the contour; pitch reads a delayed orbit value so peaks and notes are independent.",
+        "The Hénon map x' = 1 − a·x² + y, y' = b·x, clamped to a safe box. Density sets a, Phase and Seed set the initial point; move size picks onsets and y is the pitch, so the attractor drives two independent readings.",
+        "Runs Wolfram's Rule 30 on a ring, one row per generation. The selected generation becomes the rhythm and the neighbourhood sum becomes the pitch contour.",
+        "Runs a Life-like cellular automaton on a 16×8 torus. Warm-up gives the population time to develop, Rule selects Life/HighLife/Seeds/Day & Night/Dense, and Symmetry picks the seed shape. Each step reads one column, so live rows become a scale degree and population drives accent.",
+        "Builds a balanced digraph over a rest plus seven scale degrees, then walks every edge once with Hierholzer's algorithm. The circuit becomes a melody line; unused vertices read as rests.",
+        "Samples a Hilbert space-filling curve of order Pulses. The curve is the contour and the left-hand panel draws the 2-D path; Phase rotates it by quarter turns.",
+        "Maps the marks of an optimal Golomb ruler onto the bar, so no inter-onset interval repeats. Gap length sets the pitch step, which gives the phrase its wide, non-metrical leaps.",
         "Builds a Xenakis sieve M = (m₁,r₁) ∪ (m₂,r₂) \\ (m₃,r₃). Members become onsets; the residue class decides the pitch degree. Density keeps a fraction of the members.",
         "Generates a Sturmian word from an irrational slope and fires where floor((i+1)α) changes. The result is maximally even and the contour steps by the golden ratio.",
-        "Flips an independent Bernoulli coin per step. Density is the onset probability and each onset gets a seeded pitch class, so the line is unstable by design.",
+        "Thue-Morse: t(n) is the parity of the bits in n. Ones are candidates for onsets, the current run length shapes the contour, and Phase shifts the word.",
+        "Rudin-Shapiro: the parity of overlapping 11 pairs in the binary index. Ones become onsets; run lengths and the index shape the contour.",
+        "Walks the Ulam square spiral and marks cells whose 1-based index is prime; the centre always sounds. Density thins the prime hits and the panel draws the spiral.",
+        "Walks P/L/R neo-Riemannian transforms on a Tonnetz lattice and arpeggiates each triad. The panel draws the triangles, so the harmonic path is visible while it plays.",
+        "A one-note arpeggiator over scale degrees 1-3-5-7, so it follows the selected scale and tuning. Pulses chooses the chord size, Phase picks up/down/up-down/random and Density gates the steps.",
+        "A walking bass over a dominant-seven chord: chord tones on strong steps and chromatic approach notes between them. Pulses is the chord size, Density the approach chance.",
         "Picks exactly Pulses notes with a downbeat bias, then rolls a root-heavy scale degree for each. Accent, Slide and Octave are independent per-note flags.",
         "Notes are a Euclidean rhythm; accents, slides and octave jumps are nested Euclidean rhythms over those notes. Knobs only add or remove flags, never reshuffle the line.",
         "A two-state note/rest chain with the requested stationary density, plus a first-order pitch chain. Slides are more likely between close degrees.",
         "Rolls one short motif and repeats it. Phase mutates later repeats by flipping notes, re-pitching them or shifting an octave.",
-        "A Turing-machine shift register feeds rhythm, scale degree, accent, slide and octave from separate bit fields. Phase controls how often the feedback bit flips.",
-        "Thue-Morse: t(n) is the parity of the bits in n. Ones are candidates for onsets, the current run length shapes the contour, and Phase shifts the word.",
-        "Rudin-Shapiro: the parity of overlapping 11 pairs in the binary index. Ones become onsets; run lengths and the index shape the contour.",
-        "A reflected random walk. Density sets the step size, Phase adds drift, and the largest moves become onsets while the walk itself is the pitch contour.",
-        "A reflected Lévy flight: mostly small steps with heavy-tailed jumps. Density controls how heavy the tail is; jumps are the onsets.",
-        "The tent map x' = μ·min(x,1−x). Density raises μ toward chaos, Phase sets the initial x, and the orbit is the contour; pitch reads a delayed orbit value so peaks and notes are independent.",
-        "The Hénon map x' = 1 − a·x² + y, y' = b·x, clamped to a safe box. Density sets a, Phase and Seed set the initial point; move size picks onsets and y is the pitch, so the attractor drives two independent readings.",
-        "A one-note arpeggiator over scale degrees 1-3-5-7, so it follows the selected scale and tuning. Pulses chooses the chord size, Phase picks up/down/up-down/random and Density gates the steps.",
-        "A walking bass over a dominant-seven chord: chord tones on strong steps and chromatic approach notes between them. Pulses is the chord size, Density the approach chance.",
-        "Samples a Hilbert space-filling curve of order Pulses. The curve is the contour and the left-hand panel draws the 2-D path; Phase rotates it by quarter turns.",
-        "Walks the Ulam square spiral and marks cells whose 1-based index is prime; the centre always sounds. Density thins the prime hits and the panel draws the spiral.",
-        "Runs a Life-like cellular automaton on a 16×8 torus. Warm-up gives the population time to develop, Rule selects Life/HighLife/Seeds/Day & Night/Dense, and Symmetry picks the seed shape. Each step reads one column, so live rows become a scale degree and population drives accent."
+        "A Turing-machine shift register feeds rhythm, scale degree, accent, slide and octave from separate bit fields. Phase controls how often the feedback bit flips."
     ];
     // `text` is the strip label, `number` the display value, `scale` converts back to parameter units.
     property <[Opt]> opts: [
@@ -1874,8 +1905,8 @@ export component AppWindow inherits Window {
         { label: root.density-label(root.mode), min: 0, max: 1, value: root.density, text: "\{Math.round(root.density * 100)}%", step: 0.01, number: "\{Math.round(root.density * 100)}", scale: 0.01 },
         { label: "Seed", min: 0, max: 1, value: root.seed, text: "\{Math.round(root.seed * 1000) / 1000}", step: 0.001, number: "\{Math.round(root.seed * 1000) / 1000}", scale: 1 },
         { label: root.phase-label(root.mode), min: 0, max: 1, value: root.phase, text: "\{Math.round(root.phase * 360)}°", step: 0.01, number: "\{Math.round(root.phase * 360)}", scale: 1.0 / 360.0 },
-        { label: root.osc-label(root.mode), min: root.mode == 16 ? 1 : 0.125, max: root.mode == 16 ? 16 : 8, value: root.mode == 16 ? Math.max(root.osc-rate, 1) : root.osc-rate, text: root.mode == 16 ? "\{Math.round(Math.max(root.osc-rate, 1))}" : "\{Math.round(root.osc-rate * 100) / 100}", step: root.mode == 16 ? 1 : 0.125, number: root.mode == 16 ? "\{Math.round(Math.max(root.osc-rate, 1))}" : "\{Math.round(root.osc-rate * 100) / 100}", scale: 1 },
-        { label: root.ca-label(root.mode), min: 0, max: 255, value: root.ca-rule, text: root.mode == 29 ? root.life-rule-name(root.ca-rule) : (root.mode == 16 ? "\{Math.round(root.ca-rule / 255 * 100)}%" : "\{Math.round(root.ca-rule)}"), step: 1, number: root.mode == 16 ? "\{Math.round(root.ca-rule / 255 * 100)}" : "\{Math.round(root.ca-rule)}", scale: root.mode == 16 ? 2.55 : 1 },
+        { label: root.osc-label(root.mode), min: root.mode == 27 ? 1 : 0.125, max: root.mode == 27 ? 16 : 8, value: root.mode == 27 ? Math.max(root.osc-rate, 1) : root.osc-rate, text: root.mode == 27 ? "\{Math.round(Math.max(root.osc-rate, 1))}" : "\{Math.round(root.osc-rate * 100) / 100}", step: root.mode == 27 ? 1 : 0.125, number: root.mode == 27 ? "\{Math.round(Math.max(root.osc-rate, 1))}" : "\{Math.round(root.osc-rate * 100) / 100}", scale: 1 },
+        { label: root.ca-label(root.mode), min: 0, max: 255, value: root.ca-rule, text: root.mode == 13 ? root.life-rule-name(root.ca-rule) : (root.mode == 27 ? "\{Math.round(root.ca-rule / 255 * 100)}%" : "\{Math.round(root.ca-rule)}"), step: 1, number: root.mode == 27 ? "\{Math.round(root.ca-rule / 255 * 100)}" : "\{Math.round(root.ca-rule)}", scale: root.mode == 27 ? 2.55 : 1 },
         { label: "Prob", min: 0, max: 1, value: root.probability, text: "\{Math.round(root.probability * 100)}%", step: 0.01, number: "\{Math.round(root.probability * 100)}", scale: 0.01 },
         { label: "Vel", min: 0.01, max: 1, value: root.velocity, text: "\{Math.round(root.velocity * 100)}%", step: 0.01, number: "\{Math.round(root.velocity * 100)}", scale: 0.01 },
         { label: root.regen-label(root.mode), min: 0, max: 256, value: root.regenerate-every, text: "\{Math.round(root.regenerate-every)}", step: 1, number: "\{Math.round(root.regenerate-every)}", scale: 1 },
@@ -2079,7 +2110,7 @@ export component AppWindow inherits Window {
                             OptSlider { row: 5; col: 1; opt: root.opts[13]; index: 13; mod-target: 9; changed(v) => { root.set-opt(13, v); } }
                             if root.shows-param(root.mode, 11): OptSlider { row: 6; col: 0; opt: root.opts[11]; index: 11; mod-target: -1; changed(v) => { root.set-opt(11, v); } }
                         }
-                        if root.mode == 9: HorizontalLayout {
+                        if root.mode == 1: HorizontalLayout {
                             height: 24px;
                             WavePicker {
                                 width: 126px; height: 24px;
@@ -2091,7 +2122,7 @@ export component AppWindow inherits Window {
                             Rectangle { horizontal-stretch: 1; }
                         }
                         // Markov transition bias packs four 2-bit fields: rest, repeat, role and novelty.
-                        if root.mode == 8: HorizontalLayout {
+                        if root.mode == 4: HorizontalLayout {
                             height: 27px; spacing: 5px;
                             OptSlider {
                                 width: 170px; index: 41;
@@ -2102,8 +2133,8 @@ export component AppWindow inherits Window {
                             Text { horizontal-stretch: 1; text: "rest · repeat · role · novelty"; color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
                         }
                         // Acid controls stay in the generator column, below the shared option rows.
-                        if root.mode >= 14: Rectangle { height: 4px; }
-                        if root.mode >= 14: HorizontalLayout {
+                        if root.mode >= 25: Rectangle { height: 4px; }
+                        if root.mode >= 25: HorizontalLayout {
                             height: 27px; spacing: 5px;
                             Text { text: "ACID"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; }
                             OptSlider { horizontal-stretch: 1; opt: root.opts[15]; index: 15; mod-target: 14; changed(v) => { root.set-opt(15, v); } }
@@ -2594,18 +2625,19 @@ export component AppWindow inherits Window {
         }
         Rectangle { height: 1px; background: Theme.border; }
         Rectangle { height: 6px; }
-        // Footer utility row: the same measured language and placement as the drum matrix.
+        // Footer utility row: two counter readouts, the scope key and the export action.
         Rectangle {
             height: 34px;
             background: Theme.c1.with-alpha(0.04);
             HorizontalLayout {
                 height: parent.height;
-                padding-top: 3px; padding-bottom: 3px;
+                padding-top: 1px; padding-bottom: 1px;
                 spacing: 4px; alignment: center;
-                OptSlider { width: 300px; index: 12; mod-target: 13; hint: "Randomize the enabled groups after this many loop lengths · 0 = off"; opt: root.opts[12]; changed(v) => { root.set-opt(12, v); } }
+                OptSlider { readout: true; width: 300px; index: 12; mod-target: 13; hint: "Randomize the enabled groups after this many loop lengths · 0 = off"; opt: root.opts[12]; changed(v) => { root.set-opt(12, v); } }
                 Rectangle {
                     width: 24px; height: 24px;
                     background: root.scope-menu-open ? Theme.c2 : (scope-touch.has-hover ? Theme.control-hover : Theme.control);
+                    border-width: 1px; border-color: root.scope-menu-open ? Theme.c2 : Theme.border;
                     Path { x: 6px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M1 3 H11 M1 6 H11 M1 9 H11 M4 2 V4 M8 5 V7 M3 8 V10"; fill: transparent; stroke: root.scope-menu-open ? Theme.on-accent : Theme.text; stroke-width: 1.1px; }
                     scope-touch := TipTouch { hint: "Toggle this group for RANDOMIZE";
                         clicked => {
@@ -2617,13 +2649,13 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                OptSlider { width: 320px; index: 10; mod-target: 12; hint: "Generate a new variation after this many loop lengths · 0 = off"; opt: root.opts[10]; changed(v) => { root.set-opt(10, v); } }
+                OptSlider { readout: true; width: 320px; index: 10; mod-target: 12; hint: "Generate a new variation after this many loop lengths · 0 = off"; opt: root.opts[10]; changed(v) => { root.set-opt(10, v); } }
                 Rectangle { horizontal-stretch: 1; }
                 Rectangle {
                     width: 104px; height: 24px;
                     background: export-touch.has-hover ? Theme.c1 : transparent;
                     border-width: 1px; border-color: Theme.c1;
-                    Text { x: 9px; width: parent.width - 38px; height: parent.height; text: "EXPORT MIDI"; color: export-touch.has-hover ? Theme.on-accent : Theme.c1; font-size: Type.label; letter-spacing: 0.8px; vertical-alignment: center; }
+                    Text { x: 9px; width: parent.width - 38px; height: parent.height; text: "EXPORT MIDI"; color: export-touch.has-hover ? Theme.on-accent : Theme.c1; font-size: Type.label; font-weight: 700; letter-spacing: 0.8px; vertical-alignment: center; }
                     Rectangle { x: parent.width - 26px; y: 2px; width: 24px; height: 20px; background: export-touch.has-hover ? Theme.on-accent : Theme.c1; }
                     Path { x: parent.width - 19px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M6 1 V7.5 M3.5 5 L6 7.5 L8.5 5 M1.5 9.5 V11 H10.5 V9.5"; fill: transparent; stroke: export-touch.has-hover ? Theme.c1 : Theme.on-accent; stroke-width: 1.1px; }
                     export-touch := TipTouch { width: parent.width; height: parent.height; hint: "Write one loop as a Standard MIDI File"; clicked => { root.export-midi(); } }

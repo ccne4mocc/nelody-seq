@@ -211,6 +211,7 @@ from scale and tone, never from a second family.
 - **Math** (400, 12px, italic): the live formula line.
 - **Slider label** (400, 11px): the parameter name above each fader.
 - **Slider value** (400, 13px): the parameter readout at the fader's right edge.
+- **Counter** (300, 22px, left): the two utility-footer counts only.
 - **Body** (400, 11px): settings prose and support copy.
 - **Value** (400, 11px): readouts and menu rows.
 - **Caption** (400, 10px): legends and group labels.
@@ -219,7 +220,8 @@ from scale and tone, never from a second family.
 ### Named Rules
 
 **The Engraved Caps Rule.** Small text is set with positive tracking and muted ink, never made
-bold. A 9px label is a printed annotation; a 9px shout is a layout failure.
+bold. A 9px label is a printed annotation; a 9px shout is a layout failure. A primary action is the
+exception: the 9px EXPORT MIDI label is 700, because it is a command, not an annotation.
 
 **The Tabular Rule.** Every changing value is set in tabular figures and aligned left under its
 label, so the rack reads down the column.
@@ -244,7 +246,8 @@ The function strip spans the content width: INVERT, MIRROR, EDIT, HISTORY, UNDO,
 SNAP (GATE only), the zoom cluster, FIT, V−/V+, and FOLLOW, left to right. The signal band beneath
 is pure plot: a 54px piano-key gutter and a hairline grid with phosphor event bars and a red
 playhead. HISTORY reads right-to-left; LOOP reads left-to-right. The utility footer below the band
-holds RANDOMIZE AFTER, its scope gear, REGENERATE AFTER and EXPORT MIDI, above the description row.
+holds the RANDOMIZE AFTER and REGENERATE AFTER counter readouts, the scope key and EXPORT MIDI,
+above the description row.
 
 Spacing rhythm: 4px between fader columns, 6px between controls, 8–14px between groups, 16px at the
 content edge. The rail is a tick ladder; no card holds a card.
@@ -277,7 +280,8 @@ eases.
 
 Every working surface is square: 0px radius on rows, bands, buttons, chips, fields and menus.
 Circles belong only to plot nodes. The recurring silhouette is the **fader line**: a 4px rail, a
-phosphor fill, one 10px square handle, an 11px label and a 13px value on one line. The second shape
+phosphor fill, one 10px square handle, an 11px label and a 13px value on one line. Its footer
+sibling is the **counter line**: a 9px caption over a 22px count on one hairline. The second shape
 is the **phase field**: a square registration frame with concentric rings and a radial plot.
 
 ## Components
@@ -290,6 +294,11 @@ is the **phase field**: a square registration frame with concentric rings and a 
   control-hover ground. No fill, no coloured border.
 - **Function key:** 24px high, rectangular, icon-only or short labelled; active toggles fill with
   the stock phosphor and on-phosphor ink.
+- **Export:** 104×24, the Generate grammar at function-key height: 1px phosphor outline, 9px/700
+  tracked label and a 24×20 phosphor key with the download mark at the right. Hover fills phosphor
+  with on-phosphor text.
+- **Scope key:** 24×24 square, 1px rule border, control ground, drawn scope mark; open inverts to
+  signal blue.
 - **Focus:** 1px inset red ring; the phosphor fill already supplies the primary contrast.
 
 ### Fader rows (signature)
@@ -299,14 +308,22 @@ top line, then a 4px rail at the foot with a 10px square handle. The filled sect
 use the stock phosphor. The whole row is the drag surface; double-click opens the inline numeric
 editor with a red 1px border. A modulation band, if linked, sits as a 4px amber band under the rail.
 
+### Counter readout (signature)
+
+The two utility-footer counts are 32px high. A 9px tracked muted label sits at the top left; the
+count is 22px/300 ink, left-aligned under it; one 1px rule closes the foot. There is no fill and no
+handle. The whole readout is the drag surface; the wheel steps, double-click types, Enter commits
+and Esc reverts. A linked LFO turns the rule segment amber and draws a 2px attention-red tick at the
+current value. The scope key and EXPORT MIDI sit on the same 24px line.
+
 ### Fields / Tuning
 
 Tuning is a single row of outlined fields at the bottom of the rack: note-name ROOT, a wide SCALE
 chip, EDO when the scale table needs it, OCT, the NTS toggle and its paired BEND range. Each field
 is 28px high with a 9px muted label over an 11px ink value; active toggles invert to a phosphor
-fill. The randomize-after and regenerate-after fields live in the utility footer and use the same
-measured-line language at 27px: label and value on one line, rail and handle at the foot. The field
-editor is a red 1px outline; wheel nudges, click types, Enter commits, Esc reverts.
+fill. The randomize-after and regenerate-after counters live in the utility footer as counter
+readouts (above). The field editor is a red 1px outline; wheel nudges, click types, Enter commits,
+Esc reverts.
 
 ### Generator tick rail (signature)
 
@@ -331,8 +348,9 @@ tick and a red 2px playhead. **LOOP** is the editable piano roll: one left-to-ri
 event bars whose height is velocity and opacity is probability, ratchet segments, red edited
 outlines, a red 2px playhead and a red cursor ring. The left 54px gutter is a piano keyboard that
 tracks the same pitch rows; the transform, history and zoom controls sit in the function strip above
-the band, and RANDOMIZE AFTER, REGENERATE AFTER and EXPORT MIDI sit in the footer below it. The mode
-menu is a 3×3 grid of modes only; UNDO, REDO, CLR ALL, FOLLOW and the GATE snap live in the strip.
+the band, and RANDOMIZE AFTER, REGENERATE AFTER and EXPORT MIDI sit in the footer below it as counter
+readouts. The mode menu is a 3×3 grid of modes only; UNDO, REDO, CLR ALL, FOLLOW and the GATE snap
+live in the strip.
 
 ### Settings drawer
 

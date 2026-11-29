@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.0.6 — Mode order
+
+- **Host mode order.** The Generation Mode enum now follows the grouped side-list order: 01
+  Euclidean through 30 Acid Shift Register. The mode labels, mode help and hardcoded indices follow
+  it. Stable `#[id]` values keep saved projects compatible; existing mode automation lanes store
+  normalised values, so they remap to the new order — re-save automation that must keep a specific
+  mode.
+- The two utility-footer counts align their caption and numeral on one 12px line. DESIGN.md
+  documents the counter line, the scope key and the EXPORT MIDI key, and the still test renders a
+  linked modulation counter.
 
 ## 1.0.5 — Live LFO rack and view scaling
 

@@ -1661,7 +1661,7 @@ mod tests {
     #[test]
     fn cyan_is_the_default_theme() {
         assert_eq!(MelodyParams::default().theme.value(), Theme::Forest);
-        assert_eq!(contact::VERSION, "1.0.5");
+        assert_eq!(contact::VERSION, "1.0.6");
     }
 
     #[test]
@@ -1673,18 +1673,19 @@ mod tests {
     #[test]
     fn mode_indices_match_the_ui() {
         for (index, mode) in [
-            Mode::Euclidean, Mode::Golomb, Mode::Logistic, Mode::Eulerian, Mode::CircleMap,
-            Mode::Dice, Mode::Tonnetz, Mode::Cellular, Mode::Markov, Mode::Oscillator,
-            Mode::LSystem, Mode::Sieve, Mode::Fibonacci, Mode::Bernoulli, Mode::AcidRandom,
-            Mode::AcidEuclid, Mode::AcidMarkov, Mode::AcidMotif, Mode::AcidShift,
-            Mode::ThueMorse, Mode::RudinShapiro, Mode::Brownian, Mode::LevyFlight,
-            Mode::TentMap, Mode::HenonMap, Mode::Arpeggiator, Mode::WalkingBass,
-            Mode::HilbertCurve, Mode::UlamPrimes, Mode::Life,
+            Mode::Euclidean, Mode::Oscillator, Mode::LSystem, Mode::Dice, Mode::Markov,
+            Mode::Bernoulli, Mode::Brownian, Mode::LevyFlight, Mode::Logistic, Mode::CircleMap,
+            Mode::TentMap, Mode::HenonMap, Mode::Cellular, Mode::Life, Mode::Eulerian,
+            Mode::HilbertCurve, Mode::Golomb, Mode::Sieve, Mode::Fibonacci, Mode::ThueMorse,
+            Mode::RudinShapiro, Mode::UlamPrimes, Mode::Tonnetz, Mode::Arpeggiator,
+            Mode::WalkingBass, Mode::AcidRandom, Mode::AcidEuclid, Mode::AcidMarkov,
+            Mode::AcidMotif, Mode::AcidShift,
         ].into_iter().enumerate() {
             assert_eq!(Mode::from_index(index), mode, "mode index {index}");
         }
         assert_eq!(<Mode as Enum>::variants().len(), 30);
-        assert_eq!(Mode::AcidRandom.to_index(), 14, "the acid row starts at 14");
+        assert_eq!(Mode::AcidRandom.to_index(), 25, "the acid row starts at 25");
+        assert_eq!(Mode::AcidShift.to_index(), 29, "the rail ends at 30");
     }
 
     #[test]

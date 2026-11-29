@@ -373,14 +373,16 @@ variation comes from Generate, Randomize and the knobs.
   active edit session so only one strip is editable at a time.
 - All UI controls call a parameter setter; the GUI must never become an independent source of
   sequencing state.
-- Mode order is stable and shared: `Mode` in `src/modes.rs` is the host parameter, the
-  generator dispatch key and the UI index. A test pins all 30 indices; acid starts at 14.
+- Mode order is the grouped display order: `Mode` in `src/modes.rs` is the host parameter, the
+  generator dispatch key and the UI index. A test pins all 30 indices; acid starts at 25 and
+  `Acid Shift Register` is 29. Stable `#[id]` values keep saved projects compatible, but
+  reordering changes the normalized values used by existing mode automation.
 - Scrolling over the current-mode header steps to the next/previous mode in the *displayed*
   (grouped) order and clamps at the ends (`Mode::step_in_display_order`): the list is sorted by
-  `ModeGroup::rank()` then host index, so walking the raw host index would jump between groups.
-  The open mode list keeps the wheel for its own scrolling. The group labels and order are shared
-  with nrum seq; `Fractal` is reserved for the fractal mode wave and renders no header while empty.
-- The mode dropdown is grouped by `Mode::group()` and laid out in two columns; `ModeRow` pairs two host indices per row (`left`/`right`) and group headers stay full-width. Sorting and pairing are display-only, so host indices never move.
+  `ModeGroup::rank()` then host index, and the host enum uses that same order. The open mode list
+  keeps the wheel for its own scrolling. The group labels and order are shared with nrum seq;
+  `Fractal` is reserved for the fractal mode wave and renders no header while empty.
+- The mode dropdown is grouped by `Mode::group()` and laid out in two columns; `ModeRow` pairs two host indices per row (`left`/`right`) and group headers stay full-width. Sorting and pairing are display-only; the host enum order matches the grouped order.
 - The generator tick rail numbers that same displayed order (`mode-order`), so 01 Euclidean, 02 Oscillator / Phase and 03 L-System Grammar line up with the selector; the rail wheel walks the same order. The randomize-after and regenerate-after fields live in the header's second row and reuse the compact `OptSlider` path.
 - New geometric modes use their natural 2-D view: Hilbert curve grid, Ulam spiral, Hénon
   attractor. The Euclidean necklace stays a ring because the 2-D necklace is the clearest

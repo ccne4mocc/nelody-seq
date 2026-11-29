@@ -3144,6 +3144,25 @@ mod tests {
         };
 
         shot("default");
+        ui.set_randomize_after_lengths(256.0);
+        ui.set_regenerate_every(8.0);
+        shot("footer-values");
+        ui.set_randomize_after_lengths(128.0);
+        let mut views: Vec<ModTargetView> = (0..17).map(|i| ModTargetView {
+            target: i, linked: false, base: 0.0, value: 0.0, min: 0.0, max: 1.0,
+            base01: 0.0, value01: 0.0, depth_up: 0.0, depth_down: 0.0,
+            lfo_text: SharedString::new(), count: 0,
+        }).collect();
+        views[13] = ModTargetView {
+            target: 13, linked: true, base: 64.0, value: 128.0, min: 0.0, max: 256.0,
+            base01: 0.25, value01: 0.5, depth_up: 0.25, depth_down: 0.0,
+            lfo_text: SharedString::from("LFO1 1/4 +25%"), count: 1,
+        };
+        ui.global::<ModView>().set_targets(ModelRc::new(VecModel::from(views)));
+        shot("footer-mod");
+        ui.global::<ModView>().set_targets(ModelRc::new(VecModel::from(Vec::<ModTargetView>::new())));
+        ui.set_randomize_after_lengths(0.0);
+        ui.set_regenerate_every(0.0);
         ui.set_view_mode(1);
         ui.set_edit_mode(1);
         ui.set_loop_cursor_step(4);
@@ -3188,14 +3207,14 @@ mod tests {
         ui.set_rate_menu_open(true);
         shot("rate");
         ui.set_rate_menu_open(false);
-        ui.set_mode(8);
-        ui.set_mode_group(Mode::from_index(8).group().rank() as i32);
+        ui.set_mode(Mode::Markov.to_index() as i32);
+        ui.set_mode_group(Mode::Markov.group().rank() as i32);
         shot("markov");
-        ui.set_mode(7);
-        ui.set_mode_group(Mode::from_index(7).group().rank() as i32);
+        ui.set_mode(Mode::Cellular.to_index() as i32);
+        ui.set_mode_group(Mode::Cellular.group().rank() as i32);
         shot("cellular");
-        ui.set_mode(9);
-        ui.set_mode_group(Mode::from_index(9).group().rank() as i32);
+        ui.set_mode(Mode::Oscillator.to_index() as i32);
+        ui.set_mode_group(Mode::Oscillator.group().rank() as i32);
         shot("oscillator");
         ui.set_mode(0);
         ui.set_mode_group(0);
@@ -3209,8 +3228,8 @@ mod tests {
         shot("magenta");
         apply_palette(crate::Theme::Forest);
         shot("cyan");
-        ui.set_mode(14);
-        ui.set_mode_group(Mode::from_index(14).group().rank() as i32);
+        ui.set_mode(Mode::AcidRandom.to_index() as i32);
+        ui.set_mode_group(Mode::AcidRandom.group().rank() as i32);
         shot("acid");
         println!("wrote stills to {}", dir.display());
     }
