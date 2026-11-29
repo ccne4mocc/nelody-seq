@@ -43,8 +43,9 @@ bend, and an editable event history in a single fixed editor.
   transport, then edited step by step or exported as a `.mid`.
 - Tuning is set before a take: root pitch class, scale or just-intonation table, EDO up to 72,
   root cents and the NTS pitch-bend toggle.
-- The four LFOs still modulate, but their rack and matrix UI are hidden pending a rework. Existing
-  links persist; the user is advised to use DAW LFOs for now.
+- Four LFOs are available behind the global **LFO RACK** setting, off by default. The rack and
+  modulation matrix show when it is enabled; saved links stay in the project and resume, while
+  the off state gates their modulation.
 
 ## Capabilities and Constraints
 

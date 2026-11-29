@@ -56,8 +56,8 @@ Enjoy :3
   and any EDO up to 72. Non-12-TET pitch is sent as pitch bend.
 - **History and loop editor** with per-step hit, probability, accent, ratchet, timing, gate and
   absolute-pitch overrides, keyboard cursor, undo/redo and persistence through project state.
-- **Four runtime LFOs** with waveform, Hz or beat clock, depth, phase and polarity (UI currently
-  hidden while the rack is reworked; parameters, links and audio behaviour remain live).
+- **Four runtime LFOs** with waveform, Hz or beat clock, depth, phase and polarity. The rack is
+  off by default in Settings; existing links persist and resume when it is enabled.
 - **One-loop MIDI export** using the same generation path as the audio scheduler.
 - **Mode-aware Randomize** with a scope mask and built-in starting points.
 - **Four phosphor themes** — Cyan, Amber, Ice and Magenta — with Cyan as the fresh default.
@@ -132,12 +132,10 @@ bend is reset to centre when the voice stops.
 
 ## Modulation
 
-Four LFOs are still computed: each has a waveform, Hz or beat-synced speed, depth (0–200%),
-phase, polarity and an enable toggle, and links persist with the project. The 2×2 rack and the
-modulation matrix are hidden for now while that UI is reworked, so existing links keep modulating
-but cannot be created or edited in the plug-in.
-
-I highly recommend to work with your LFOs in your DAW.
+Four LFOs are available: each has a waveform, Hz or beat-synced speed, depth (0–200%), phase,
+polarity and an enable toggle. The 2×2 rack and modulation matrix are off by default; enable
+**LFO RACK** in Settings to show them and activate saved links. Links persist with the project,
+so switching the rack off and on again continues the same modulation.
 
 ## Build
 

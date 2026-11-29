@@ -28,6 +28,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 slint::include_modules!();
 const WIDTH: u32 = 860;
 const HEIGHT: u32 = 840;
+/// Six pixels of separation plus the 88px LFO rack inserted above the status strip.
+const LFO_RACK_HEIGHT: u32 = 94;
 /// Drawing size of the history roll, matching the Slint path viewbox.
 const HISTORY_W: f32 = 800.0;
 const HISTORY_H: f32 = 200.0;
@@ -109,7 +111,9 @@ fn mode_rows() -> Vec<ModeRow> {
             header: true,
             group: entries[i].group.clone(),
             left: -1,
+            middle: -1,
             right: -1,
+            has_middle: false,
             has_right: false,
         });
         i += 1;
@@ -125,7 +129,9 @@ fn mode_rows() -> Vec<ModeRow> {
                 header: false,
                 group: SharedString::new(),
                 left: items[j].index,
+                middle: -1,
                 right: if has_right { items[j + 1].index } else { -1 },
+                has_middle: false,
                 has_right,
             });
             j += 2;
@@ -134,7 +140,36 @@ fn mode_rows() -> Vec<ModeRow> {
     rows
 }
 
+fn mode_menu_height(rows: &[ModeRow]) -> f32 {
+    let headers = rows.iter().filter(|r| r.header).count();
+    let modes = rows.len().saturating_sub(headers);
+    16.0 + headers as f32 * 18.0 + modes as f32 * 24.0 + rows.len().saturating_sub(1) as f32 * 4.0
+}
+
+fn ui_scale_index(percent: u32) -> i32 {
+    match percent {
+        60 => 0,
+        70 => 1,
+        80 => 2,
+        90 => 3,
+        _ => 4,
+    }
+}
+
+fn editor_size_for(lfo_on: bool, percent: u32) -> (u32, u32) {
+    let user = percent.clamp(60, 100) as f32 / 100.0;
+    let height = if lfo_on { HEIGHT + LFO_RACK_HEIGHT } else { HEIGHT };
+    (
+        (WIDTH as f32 * user).round() as u32,
+        (height as f32 * user).round() as u32,
+    )
+}
+
 pub fn create(params: Arc<MelodyParams>, shared: Arc<Shared>) -> Box<dyn Editor> {
+    // `size()` can be asked before `spawn`, so seed the runtime preferences here as well.
+    let stored = globals::load();
+    shared.lfo_enabled.store(stored.lfo_ui.unwrap_or(false), Relaxed);
+    shared.ui_scale_percent.store(globals::ui_scale_percent(stored.ui_scale), Relaxed);
     Box::new(SlintEditor { params, shared, scale: Arc::new(AtomicU32::new(0)) })
 }
 struct SlintEditor {
@@ -146,6 +181,7 @@ struct SlintEditor {
 
 fn global_settings(
     p: &MelodyParams,
+    shared: &Shared,
     scale: f32,
     midi_dir: &Mutex<String>,
     folder_touched: bool,
@@ -158,6 +194,8 @@ fn global_settings(
         scale: if scale > 0.0 { Some(scale) } else { None },
         midi_dir: midi_dir_to_save(folder_touched, current, disk.midi_dir.clone(), migrated_from),
         reduce_motion: disk.reduce_motion,
+        lfo_ui: Some(shared.lfo_enabled.load(Relaxed)),
+        ui_scale: Some(shared.ui_scale_percent.load(Relaxed)),
     }
 }
 
@@ -195,6 +233,7 @@ impl Drop for SlintEditorHandle {
         // Closing is the last chance to persist; read live state, not a spawn-time snapshot.
         globals::save_now(&global_settings(
             &self.params,
+            &self.shared,
             f32::from_bits(self.scale.load(Relaxed)),
             &self.midi_dir,
             self.folder_touched.load(Relaxed),
@@ -834,6 +873,7 @@ fn remember_midi_folder(
     dir: &Mutex<String>,
     touched: &AtomicBool,
     params: &MelodyParams,
+    shared: &Shared,
     scale: &AtomicU32,
 ) -> String {
     let text = normalize_folder_text(value);
@@ -841,7 +881,14 @@ fn remember_midi_folder(
         *current = text.clone();
     }
     touched.store(true, Relaxed);
-    globals::save(&global_settings(params, f32::from_bits(scale.load(Relaxed)), dir, true, None));
+    globals::save(&global_settings(
+        params,
+        shared,
+        f32::from_bits(scale.load(Relaxed)),
+        dir,
+        true,
+        None,
+    ));
     text
 }
 
@@ -1160,8 +1207,8 @@ fn lfo_source_label(p: &MelodyParams, slot: usize) -> String {
 }
 
 /// One row per LFO/target link; the matrix is built on the editor thread while open.
-fn matrix_rows(p: &MelodyParams, clock: crate::modulation::LfoClock) -> Vec<ModRow> {
-    let signals = p.lfo_signals(clock);
+fn matrix_rows(p: &MelodyParams, clock: crate::modulation::LfoClock, lfo_on: bool) -> Vec<ModRow> {
+    let signals = p.lfo_signals_gated(clock, lfo_on);
     let mut rows = Vec::new();
     for slot in 0..LFO_COUNT {
         let mask = p.lfo_link_mask(slot);
@@ -1196,8 +1243,8 @@ fn lfo_dot_y(p: &MelodyParams, slot: usize, phase: f32) -> f32 {
 
 /// Per-target overlay data used by the parameter strips: base/effective normalized positions
 /// plus the compact hover text listing the linked LFOs and their contribution to the range.
-fn target_views(p: &MelodyParams, clock: crate::modulation::LfoClock) -> Vec<ModTargetView> {
-    let signals = p.lfo_signals(clock);
+fn target_views(p: &MelodyParams, clock: crate::modulation::LfoClock, lfo_on: bool) -> Vec<ModTargetView> {
+    let signals = p.lfo_signals_gated(clock, lfo_on);
     ModTarget::ALL
         .iter()
         .map(|target| {
@@ -1212,7 +1259,7 @@ fn target_views(p: &MelodyParams, clock: crate::modulation::LfoClock) -> Vec<Mod
             let mut depth_up = 0.0f32;
             let mut depth_down = 0.0f32;
             for slot in 0..LFO_COUNT {
-                if !target_in_mask(p.lfo_link_mask(slot), target) {
+                if !lfo_on || !target_in_mask(p.lfo_link_mask(slot), target) {
                     continue;
                 }
                 let spec = p.lfo_spec(slot);
@@ -1285,7 +1332,20 @@ impl Editor for SlintEditor {
         let reduce_motion = stored.reduce_motion.unwrap_or(false);
         self.shared.text_focus.store(false, Relaxed);
         if let Ok(mut queue) = self.shared.key_queue.lock() { queue.clear(); }
-        let scale = stored.scale.filter(|s| *s > 0.0).unwrap_or_else(|| f32::from_bits(self.scale.load(Relaxed)));
+        // The host's live DPI factor wins over the last session's value; stored is only a fallback
+        // for hosts that never call `set_scale_factor`.
+        let live_scale = f32::from_bits(self.scale.load(Relaxed));
+        let scale = if live_scale > 0.0 {
+            live_scale
+        } else {
+            stored.scale.filter(|s| *s > 0.0).unwrap_or(0.0)
+        };
+        let lfo_ui = stored.lfo_ui.unwrap_or(false);
+        let ui_percent = globals::ui_scale_percent(stored.ui_scale);
+        self.shared.lfo_enabled.store(lfo_ui, Relaxed);
+        self.shared.ui_scale_percent.store(ui_percent, Relaxed);
+        let initial_user_scale = ui_percent as f32 / 100.0;
+        let layout_height = if lfo_ui { HEIGHT + LFO_RACK_HEIGHT } else { HEIGHT };
         let (initial_midi_dir, migrated_from) = configured_midi_dir(stored.midi_dir.clone());
         let midi_dir = Arc::new(Mutex::new(initial_midi_dir));
         let folder_touched = Arc::new(AtomicBool::new(false));
@@ -1306,9 +1366,16 @@ impl Editor for SlintEditor {
             setter.set_parameter(&self.params.theme, theme);
             setter.end_set_parameter(&self.params.theme);
         }
+        let window_scale = if scale > 0.0 {
+            WindowScalePolicy::ScaleFactor((scale * initial_user_scale) as f64)
+        } else if initial_user_scale != 1.0 {
+            WindowScalePolicy::ScaleFactor(initial_user_scale as f64)
+        } else {
+            WindowScalePolicy::SystemScaleFactor
+        };
         let options = WindowOpenOptions {
-            title: "nelody seq".to_string(), size: Size::new(WIDTH as f64, HEIGHT as f64),
-            scale: if scale > 0.0 { WindowScalePolicy::ScaleFactor(scale as f64) } else { WindowScalePolicy::SystemScaleFactor },
+            title: "nelody seq".to_string(), size: Size::new(WIDTH as f64, layout_height as f64),
+            scale: window_scale,
             gl_config: Some(default_gl_config()),
         };
         let (setup_params, setup_ctx) = (self.params.clone(), context.clone());
@@ -1322,7 +1389,14 @@ impl Editor for SlintEditor {
         let setup_mod_rects = mod_rects.clone();
         let setup = move |h: &slint_baseview::SlintWindowHandler<AppWindow>, _w: &mut slint_baseview::Window| {
             let ui = h.component();
+            let scale_handle = h.scale_handle();
+            let resize_queue = h.pending_resizes().clone();
             ui.set_reduce_motion(reduce_motion);
+            ui.set_lfo_ui(lfo_ui);
+            ui.set_ui_scale_index(ui_scale_index(ui_percent));
+            let rows = mode_rows();
+            ui.set_mode_menu_height(mode_menu_height(&rows));
+            ui.set_mode_rows(ModelRc::new(VecModel::from(rows)));
             let folder = setup_midi_dir.lock().map(|d| d.clone()).unwrap_or_default();
             ui.set_midi_folder(SharedString::from(folder));
             ui.set_midi_folder_placeholder(SharedString::from(
@@ -1722,18 +1796,40 @@ impl Editor for SlintEditor {
                 ui.on_toggle_round_steps(move || set(&c, &p.round_steps, !p.round_steps.value()));
             }
             {
-                let (p, dir, scale, touched) = (
-                    setup_params.clone(),
-                    setup_midi_dir.clone(),
-                    setup_scale.clone(),
-                    setup_folder_touched.clone(),
-                );
                 let weak = ui.as_weak();
-                ui.on_set_midi_folder(move |value| {
-                    remember_midi_folder(&value, &dir, &touched, &p, &scale);
+                let shared = setup_shared.clone();
+                let queue = resize_queue.clone();
+                ui.on_toggle_lfo_ui(move || {
+                    let next = !shared.lfo_enabled.load(Relaxed);
+                    shared.lfo_enabled.store(next, Relaxed);
+                    let mut s = globals::load();
+                    s.lfo_ui = Some(next);
+                    s.ui_scale = Some(shared.ui_scale_percent.load(Relaxed));
+                    globals::save(&s);
                     if let Some(ui) = weak.upgrade() {
-                        ui.set_export_status(SharedString::new());
+                        ui.set_lfo_ui(next);
+                        if !next { ui.set_matrix_open(false); }
                     }
+                    let height = if next { HEIGHT + LFO_RACK_HEIGHT } else { HEIGHT };
+                    queue.borrow_mut().push((WIDTH, height));
+                });
+            }
+            {
+                let weak = ui.as_weak();
+                let shared = setup_shared.clone();
+                let scale_handle = scale_handle.clone();
+                let queue = resize_queue.clone();
+                ui.on_set_ui_scale(move |index| {
+                    let percent = match index { 0 => 60, 1 => 70, 2 => 80, 3 => 90, _ => 100 };
+                    shared.ui_scale_percent.store(percent, Relaxed);
+                    scale_handle.set_ratio(percent as f32 / 100.0 / initial_user_scale);
+                    let mut s = globals::load();
+                    s.ui_scale = Some(percent);
+                    s.lfo_ui = Some(shared.lfo_enabled.load(Relaxed));
+                    globals::save(&s);
+                    if let Some(ui) = weak.upgrade() { ui.set_ui_scale_index(index); }
+                    let height = if shared.lfo_enabled.load(Relaxed) { HEIGHT + LFO_RACK_HEIGHT } else { HEIGHT };
+                    queue.borrow_mut().push((WIDTH, height));
                 });
             }
             {
@@ -1744,8 +1840,25 @@ impl Editor for SlintEditor {
                     setup_folder_touched.clone(),
                 );
                 let weak = ui.as_weak();
+                let settings_shared = setup_shared.clone();
+                ui.on_set_midi_folder(move |value| {
+                    remember_midi_folder(&value, &dir, &touched, &p, &settings_shared, &scale);
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_export_status(SharedString::new());
+                    }
+                });
+            }
+            {
+                let (p, dir, scale, touched, shared) = (
+                    setup_params.clone(),
+                    setup_midi_dir.clone(),
+                    setup_scale.clone(),
+                    setup_folder_touched.clone(),
+                    setup_shared.clone(),
+                );
+                let weak = ui.as_weak();
                 ui.on_commit_midi_folder(move |value| {
-                    let text = remember_midi_folder(&value, &dir, &touched, &p, &scale);
+                    let text = remember_midi_folder(&value, &dir, &touched, &p, &shared, &scale);
                     if let Some(ui) = weak.upgrade() {
                         // Enter or leaving the field shows the path exports will actually use.
                         if ui.get_midi_folder().as_str() != text.as_str() {
@@ -1781,11 +1894,12 @@ impl Editor for SlintEditor {
                 });
             }
             {
-                let (p, dir, scale, touched) = (
+                let (p, dir, scale, touched, shared) = (
                     setup_params.clone(),
                     setup_midi_dir.clone(),
                     setup_scale.clone(),
                     setup_folder_touched.clone(),
+                    setup_shared.clone(),
                 );
                 let picker = folder_picker_state.clone();
                 let weak = ui.as_weak();
@@ -1813,6 +1927,7 @@ impl Editor for SlintEditor {
                                 &dir,
                                 &touched,
                                 &p,
+                                &shared,
                                 &scale,
                             );
                             if ui.get_midi_folder().as_str() != text.as_str() {
@@ -1884,7 +1999,6 @@ impl Editor for SlintEditor {
             )));
             ui.set_mod_rows(ModelRc::new(VecModel::from(Vec::<ModRow>::new())));
             ui.set_mod_status(SharedString::new());
-            ui.set_mode_rows(ModelRc::new(VecModel::from(mode_rows())));
             ui.set_mode_order(ModelRc::new(VecModel::from(mode_order())));
             ui.set_app_version(SharedString::from(crate::contact::VERSION));
             ui.set_settings_path(SharedString::from(crate::globals::config_path_display()));
@@ -1944,7 +2058,7 @@ impl Editor for SlintEditor {
                 palette.set_cell_off(rgb(colors[13])); palette.set_on_accent(rgb(colors[14]));
                 ui.global::<FocusRing>().set_color(rgb(colors[3]));
                 ui.set_theme_index(theme_index);
-                globals::save(&global_settings(p, update_scale, &update_midi_dir, update_folder_touched.load(Relaxed), update_migrated_from.as_deref()));
+                globals::save(&global_settings(p, &update_shared, update_scale, &update_midi_dir, update_folder_touched.load(Relaxed), update_migrated_from.as_deref()));
             }
             let ceiling = p.step_ceiling() as f32;
             ui.set_max_steps(ceiling);
@@ -1977,11 +2091,15 @@ impl Editor for SlintEditor {
             ui.set_markov_bias(p.markov_bias.value() as f32);
             ui.set_rate(p.rate.value().to_index() as i32);
             ui.set_steps_per_beat(p.rate.value().steps_per_beat() as f32);
+            let lfo_on = update_shared.lfo_enabled.load(Relaxed);
+            ui.set_lfo_ui(lfo_on);
+            ui.set_ui_scale_index(ui_scale_index(update_shared.ui_scale_percent.load(Relaxed)));
+            if !lfo_on && ui.get_matrix_open() { ui.set_matrix_open(false); }
             let live_clock = update_shared.lfo_clock();
-            let live_signals = p.lfo_signals(live_clock);
+            let live_signals = p.lfo_signals_gated(live_clock, lfo_on);
             let lfo_running = update_shared.lfo_running.load(Relaxed);
             ui.set_lfo_running(lfo_running);
-            let views = target_views(p, live_clock);
+            let views = target_views(p, live_clock, lfo_on);
             let mod_model = ui.global::<ModView>().get_targets();
             if mod_model.row_count() == views.len() {
                 for (i, view) in views.iter().enumerate() {
@@ -2047,7 +2165,7 @@ impl Editor for SlintEditor {
                 }
             }
             if ui.get_matrix_open() {
-                let rows = matrix_rows(p, live_clock);
+                let rows = matrix_rows(p, live_clock, lfo_on);
                 let model = ui.get_mod_rows();
                 if model.row_count() == rows.len() {
                     // Update in place; rebuilding every frame interrupts clicks on the delete button.
@@ -2090,8 +2208,8 @@ impl Editor for SlintEditor {
             ui.set_octave(p.octave.value());
 
             let preview_clock = update_shared.pattern_clock();
-            let gen_key = p.gen_params_at(preview_clock);
-            let preview_pitch = p.pitch_values_at(preview_clock);
+            let gen_key = p.gen_params_at_with(preview_clock, lfo_on);
+            let preview_pitch = p.pitch_values_at_with(preview_clock, lfo_on);
             let cur = update_shared.current_step.load(Relaxed);
             ui.set_current_step(cur);
             let edited_step = update_shared.edit_step.load(Relaxed);
@@ -2157,7 +2275,10 @@ impl Editor for SlintEditor {
         if self.params.logging.value() {
             log_line("editor spawn: opening parented Slint/baseview window");
         }
-        let window = SlintWindow::open_parented(&parent, options, factory, setup, update, |_, _| {});
+        let resize_context = context.clone();
+        let window = SlintWindow::open_parented(&parent, options, factory, setup, update, move |_, _| {
+            let _ = resize_context.request_resize();
+        });
         if self.params.logging.value() {
             log_line("editor spawn: open_parented returned");
         }
@@ -2171,7 +2292,12 @@ impl Editor for SlintEditor {
             migrated_from,
         })
     }
-    fn size(&self) -> (u32, u32) { (WIDTH, HEIGHT) }
+    fn size(&self) -> (u32, u32) {
+        editor_size_for(
+            self.shared.lfo_enabled.load(Relaxed),
+            self.shared.ui_scale_percent.load(Relaxed),
+        )
+    }
     fn set_scale_factor(&self, factor: f32) -> bool {
         self.scale.store(factor.to_bits(), Relaxed);
         let mut s = globals::load();
@@ -2215,7 +2341,7 @@ mod tests {
         // A blank field must stay absent from the settings file instead of pinning the default.
         let p = MelodyParams::default();
         let dir = Mutex::new(String::new());
-        assert_eq!(global_settings(&p, 1.0, &dir, true, None).midi_dir, None);
+        assert_eq!(global_settings(&p, &Shared::default(), 1.0, &dir, true, None).midi_dir, None);
     }
 
     #[test]
@@ -2415,6 +2541,16 @@ mod tests {
     }
 
     #[test]
+    fn editor_size_scales_and_makes_room_for_lfo() {
+        assert_eq!(editor_size_for(false, 100), (860, 840));
+        assert_eq!(editor_size_for(true, 100), (860, 934));
+        assert_eq!(editor_size_for(false, 80), (688, 672));
+        assert_eq!(editor_size_for(true, 60), (516, 560));
+        // 120% is no longer offered; helper input clamps to the 100% maximum.
+        assert_eq!(editor_size_for(false, 120), (860, 840));
+    }
+
+    #[test]
     fn mode_rows_pair_two_modes_per_row_and_keep_every_host_index() {
         let rows = mode_rows();
         assert!(rows[0].header, "the first row must be a group header");
@@ -2520,6 +2656,7 @@ mod tests {
         let mut views = target_views(
             &MelodyParams::default(),
             crate::modulation::LfoClock::default(),
+            true,
         );
         views[ModTarget::Steps.index()].linked = true;
         views[ModTarget::Steps.index()].base = 16.0;
@@ -2626,6 +2763,7 @@ mod tests {
         let views = target_views(
             &p,
             crate::modulation::LfoClock { beat: 0.5, seconds: 0.5 },
+            true,
         );
         let steps = &views[ModTarget::Steps.index()];
         assert!(steps.linked);
@@ -2649,7 +2787,7 @@ mod tests {
             ..MelodyParams::default()
         };
         let band = |polarity| {
-            let views = target_views(&params(polarity), crate::modulation::LfoClock::default());
+            let views = target_views(&params(polarity), crate::modulation::LfoClock::default(), true);
             let view = &views[ModTarget::Steps.index()];
             (view.depth_up, view.depth_down)
         };
@@ -2681,7 +2819,7 @@ mod tests {
             ),
             ..MelodyParams::default()
         };
-        let rows = matrix_rows(&p, crate::modulation::LfoClock { beat: 0.5, seconds: 0.5 });
+        let rows = matrix_rows(&p, crate::modulation::LfoClock { beat: 0.5, seconds: 0.5 }, true);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].target.as_str(), "Steps");
         assert_eq!(rows[0].target_id, ModTarget::Steps.index() as i32);
@@ -3089,7 +3227,7 @@ mod tests {
             hash = hash.wrapping_mul(0x100000001b3);
         }
         assert_eq!(
-            hash, 0xeba7569c8fb94ad5,
+            hash, 0x2f6b25140f8f9105,
             "ui/shared.slint changed: copy it to the sibling repository and update both pins"
         );
     }

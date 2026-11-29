@@ -601,6 +601,12 @@ impl MelodyParams {
         std::array::from_fn(|slot| modulation::lfo_signal(self.lfo_spec(slot), clock))
     }
 
+    /// Signals with the global LFO gate applied. Off keeps every link stored but contributes
+    /// zero, so re-enabling the rack resumes exactly the modulation the project had.
+    pub(crate) fn lfo_signals_gated(&self, clock: LfoClock, enabled: bool) -> [f32; LFO_COUNT] {
+        if enabled { self.lfo_signals(clock) } else { [0.0; LFO_COUNT] }
+    }
+
     fn lfo_link_field(&self, slot: usize) -> &AtomicU64 {
         match slot {
             0 => &self.lfo1_links,
@@ -721,8 +727,14 @@ impl MelodyParams {
 
     /// Effective snapshot at a clock position. Pattern-shaping links change the line; feel/tuning
     /// targets are filled in so previews see one snapshot.
+    #[cfg(test)]
     pub(crate) fn gen_params_at(&self, clock: LfoClock) -> GenParams {
-        let signals = self.lfo_signals(clock);
+        self.gen_params_at_with(clock, true)
+    }
+
+    /// Effective generation snapshot with the global LFO gate. Off returns the base pattern.
+    pub(crate) fn gen_params_at_with(&self, clock: LfoClock, lfo_on: bool) -> GenParams {
+        let signals = self.lfo_signals_gated(clock, lfo_on);
         let cap = self
             .target_value(ModTarget::MaxSteps, &signals)
             .round()
@@ -755,8 +767,13 @@ impl MelodyParams {
         out
     }
 
+    #[cfg(test)]
     pub(crate) fn schedule_at(&self, clock: LfoClock) -> ScheduleValues {
-        let signals = self.lfo_signals(clock);
+        self.schedule_at_with(clock, true)
+    }
+
+    pub(crate) fn schedule_at_with(&self, clock: LfoClock, lfo_on: bool) -> ScheduleValues {
+        let signals = self.lfo_signals_gated(clock, lfo_on);
         ScheduleValues {
             swing: self.target_value(ModTarget::Swing, &signals),
             gate: self.target_value(ModTarget::Gate, &signals),
@@ -776,8 +793,13 @@ impl MelodyParams {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn pitch_values_at(&self, clock: LfoClock) -> PitchValues {
-        let signals = self.lfo_signals(clock);
+        self.pitch_values_at_with(clock, true)
+    }
+
+    pub(crate) fn pitch_values_at_with(&self, clock: LfoClock, lfo_on: bool) -> PitchValues {
+        let signals = self.lfo_signals_gated(clock, lfo_on);
         PitchValues {
             root: self.target_value(ModTarget::Root, &signals).round().clamp(0.0, 11.0) as i32,
             octaves: self.target_value(ModTarget::Octaves, &signals).round().clamp(1.0, 6.0) as u32,
@@ -864,6 +886,11 @@ pub struct Shared {
     pub lfo_phase: [AtomicU32; LFO_COUNT],
     /// True while the host transport or free-run clock is advancing the LFOs.
     pub lfo_running: AtomicBool,
+    /// Global user setting: show the LFO rack and let saved links modulate. Links are persisted
+    /// independently, so turning this back on resumes them.
+    pub lfo_enabled: AtomicBool,
+    /// Whole-editor scale preset in percent (60, 70, 80, 90 or 100).
+    pub ui_scale_percent: AtomicU32,
     /// Name of the DAW track hosting this instance, empty when the host does not say.
     pub track_name: Mutex<String>,
     pub track_rev: AtomicU32,
@@ -893,6 +920,8 @@ impl Default for Shared {
             pattern_beat: AtomicU64::new(0),
             lfo_phase: std::array::from_fn(|_| AtomicU32::new(0)),
             lfo_running: AtomicBool::new(false),
+            lfo_enabled: AtomicBool::new(true),
+            ui_scale_percent: AtomicU32::new(100),
             track_name: Mutex::new(String::new()),
             track_rev: AtomicU32::new(0),
             text_focus: AtomicBool::new(false),
@@ -1053,9 +1082,13 @@ pub struct NelodySeq {
 
 impl Default for NelodySeq {
     fn default() -> Self {
+        let stored = crate::globals::load();
+        let shared = Shared::default();
+        shared.lfo_enabled.store(stored.lfo_ui.unwrap_or(false), Relaxed);
+        shared.ui_scale_percent.store(crate::globals::ui_scale_percent(stored.ui_scale), Relaxed);
         Self {
             params: Arc::new(MelodyParams::default()),
-            shared: Arc::new(Shared::default()),
+            shared: Arc::new(shared),
             last_key: None,
             last_base_key: None,
             pattern: Pattern::default(),
@@ -1220,6 +1253,7 @@ impl Plugin for NelodySeq {
         };
 
         let clock_start = LfoClock::from_beat(start, bpm);
+        let lfo_on = self.shared.lfo_enabled.load(Relaxed);
         self.shared.last_beat.store(start.to_bits(), Relaxed);
         // Stamp the beat with the same wall clock the history ring uses, so the editor can place
         // the current pattern on the roll without assuming a block length.
@@ -1242,7 +1276,7 @@ impl Plugin for NelodySeq {
         // snapshot, while pattern-shaping modulation is sampled at loop boundaries below.
         let base_key = p.gen_params();
         if self.last_base_key != Some(base_key) {
-            let initial_key = p.gen_params_at(clock_start);
+            let initial_key = p.gen_params_at_with(clock_start, lfo_on);
             self.pattern = generate_with(&initial_key, &self.edit_view);
             self.loop_length = initial_key.length as f64;
             self.last_key = Some(initial_key);
@@ -1276,7 +1310,7 @@ impl Plugin for NelodySeq {
         let mut k = resume_cursor(carried_step, transport_jump, start, end, spb);
         let mut sub = if carried_step == Some(k) && !transport_jump { self.next_sub } else { 0 };
         if self.subdivisions == 0 { self.subdivisions = 1; }
-        let schedule_start = p.schedule_at(clock_start);
+        let schedule_start = p.schedule_at_with(clock_start, lfo_on);
         let every = automatic_interval(p.regenerate_every.value(), schedule_start.regenerate_every);
         let randomize_every =
             automatic_interval(p.randomize_after_lengths.value(), schedule_start.randomize_after);
@@ -1288,7 +1322,7 @@ impl Plugin for NelodySeq {
             // Swing is sampled at the nominal step beat; gate, velocity and tuning at the resolved onset.
             let nominal_beat = k as f64 * step_len;
             let nominal_clock = LfoClock::from_beat(nominal_beat, bpm);
-            let swing_value = p.schedule_at(nominal_clock).swing;
+            let swing_value = p.schedule_at_with(nominal_clock, lfo_on).swing;
             let swing = swing_value.clamp(0.0, 0.5) as f64 * step_len;
             let sub_len = step_len / self.subdivisions.max(1) as f64;
             if sub == 0 {
@@ -1330,7 +1364,7 @@ impl Plugin for NelodySeq {
 
                 // Sample pattern-shaping LFO links once per loop, using the current loop length.
                 let mod_cycle = (k as f64 / self.loop_length).floor() as i64;
-                let mod_due = p.has_generation_links() && self.last_mod_cycle != Some(mod_cycle);
+                let mod_due = lfo_on && p.has_generation_links() && self.last_mod_cycle != Some(mod_cycle);
                 let regen_cycle = regeneration_cycle_at(k, self.loop_length, every, self.last_regen_cycle);
                 if mod_due || regen_cycle.is_some() {
                     if let Some(cycle) = regen_cycle {
@@ -1339,7 +1373,7 @@ impl Plugin for NelodySeq {
                         self.last_regen_cycle = Some(cycle);
                     }
                     // `variation` is already bumped for regenerate-after-N; this is the next block's base key.
-                    let next_key = p.gen_params_at(nominal_clock);
+                    let next_key = p.gen_params_at_with(nominal_clock, lfo_on);
                     self.pattern = generate_with(&next_key, &self.edit_view);
                     self.loop_length = next_key.length as f64;
                     self.last_key = Some(next_key);
@@ -1366,9 +1400,9 @@ impl Plugin for NelodySeq {
                     let (note, cents) = p.pitch_for_values(
                         &self.pattern,
                         idx,
-                        &p.pitch_values_at(note_clock),
+                        &p.pitch_values_at_with(note_clock, lfo_on),
                     );
-                    let schedule_note = p.schedule_at(note_clock);
+                    let schedule_note = p.schedule_at_with(note_clock, lfo_on);
                     let velocity = (schedule_note.velocity * self.pattern.acc[idx]).clamp(0.01, 1.0);
                     // A per-step length replaces the global gate. A ratchet gate is still capped
                     // to its own substep spacing, so a retrigger cannot overlap the next substep.
@@ -1627,7 +1661,7 @@ mod tests {
     #[test]
     fn cyan_is_the_default_theme() {
         assert_eq!(MelodyParams::default().theme.value(), Theme::Forest);
-        assert_eq!(contact::VERSION, "1.0.4");
+        assert_eq!(contact::VERSION, "1.0.5");
     }
 
     #[test]
@@ -1752,6 +1786,26 @@ mod tests {
         assert!((lo - 0.25).abs() <= 0.06 && hi >= 0.5 - 1e-4, "unipolar swept {lo}..{hi}");
         let (lo, hi) = sweep(&base(LfoPolarity::UnipolarNegative));
         assert!(lo <= 1e-4 && (hi - 0.25).abs() <= 0.06, "unipolar negative swept {lo}..{hi}");
+    }
+
+    #[test]
+    fn the_global_lfo_gate_keeps_links_but_returns_the_base_pattern() {
+        let p = MelodyParams {
+            lfo1_links: AtomicU64::new(target_bit(ModTarget::Steps)),
+            lfo1_wave: EnumParam::new("LFO 1 Wave", OscWave::Sine),
+            lfo1_rate_mode: EnumParam::new("LFO 1 Rate Mode", LfoRateMode::Hz),
+            lfo1_freq: hz_param("LFO 1 Frequency", 1.0),
+            lfo1_depth: FloatParam::new("LFO 1 Depth", 1.0, FloatRange::Linear { min: 0.0, max: LFO_MAX_DEPTH }),
+            steps: FloatParam::new("Steps", 16.0, FloatRange::Linear { min: 1.0, max: MAX_STEPS as f32 }),
+            ..MelodyParams::default()
+        };
+        let clock = LfoClock { beat: 0.25, seconds: 0.25 };
+        let base = p.gen_params();
+        assert!(p.gen_params_at_with(clock, true).steps > base.steps);
+        assert_eq!(p.gen_params_at_with(clock, false).steps, base.steps);
+        // The persisted link mask is untouched; re-enabling resumes the same link.
+        assert!(target_in_mask(p.lfo_link_mask(0), ModTarget::Steps));
+        assert!(p.gen_params_at_with(clock, true).steps > base.steps);
     }
 
     #[test]

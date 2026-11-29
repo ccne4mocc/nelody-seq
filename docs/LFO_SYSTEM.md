@@ -1,8 +1,10 @@
 # LFO system
 
-nelody seq has four runtime LFOs in a 2×2 rack under the MIDI history. The LFOs never write host
+nelody seq has four runtime LFOs in a 2×2 rack between the utility footer and the status strip.
+The rack is off by default and enabled from **LFO RACK** in Settings. The LFOs never write host
 parameters. They compute an effective value from the base parameter plus the linked LFO signals,
-and the scheduler, preview and matrix all read that effective value.
+and the scheduler, preview and matrix all read that effective value. Link masks persist with the
+project, so switching the rack off and on again resumes the same links.
 
 ## Signal model
 

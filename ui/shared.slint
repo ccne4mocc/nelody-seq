@@ -21,7 +21,7 @@ export struct ModRow { lfo: int, target-id: int, source: string, target: string,
 
 export struct Opt { label: string, min: float, max: float, value: float, text: string, step: float, number: string, scale: float }
 
-export struct ModeRow { header: bool, group: string, left: int, right: int, has-right: bool }
+export struct ModeRow { header: bool, group: string, left: int, middle: int, right: int, has-middle: bool, has-right: bool }
 
 export global HoverTip {
     in-out property <string> text: "";

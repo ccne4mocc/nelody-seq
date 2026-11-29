@@ -37,7 +37,11 @@
 
 mod translate;
 
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    sync::Arc,
+};
 
 use baseview::{Event, WindowEvent as BaseviewWindowEvent, WindowInfo};
 use once_cell::unsync::OnceCell;
@@ -61,7 +65,11 @@ pub use slint::PlatformError;
 fn log_backend(message: &str) {
     use std::io::Write;
     let path = std::env::temp_dir().join("nelody-seq-baseview.log");
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
         let _ = writeln!(file, "{}", message);
     }
 }
@@ -350,6 +358,22 @@ impl WindowAdapter for BaseviewSlintAdapter {
 ///
 /// Generic over the Slint component type `T`. Gives access to the component, the
 /// Slint window, the current scale factor, and resize control.
+#[derive(Clone)]
+pub struct ScaleHandle {
+    ratio: Rc<Cell<f32>>,
+}
+
+impl ScaleHandle {
+    /// Set the editor scale relative to the initial window scale.
+    pub fn set_ratio(&self, ratio: f32) {
+        self.ratio.set(ratio.clamp(0.1, 4.0));
+    }
+
+    pub fn ratio(&self) -> f32 {
+        self.ratio.get()
+    }
+}
+
 pub struct SlintWindowHandler<T: slint::ComponentHandle> {
     setup_handler: Arc<SetupHandler<T>>,
     update_handler: Arc<UpdateHandler<T>>,
@@ -358,6 +382,10 @@ pub struct SlintWindowHandler<T: slint::ComponentHandle> {
     /// the new logical `(width, height)`.
     on_resize: Arc<ResizeHandler>,
     scale_factor: RefCell<f32>,
+    /// Plugin-controlled scale ratio on top of the host DPI policy. The caller passes design-sized
+    /// logical dimensions; this ratio grows or shrinks the physical window and Slint's effective
+    /// scale without touching the 860px layout coordinates.
+    scale_ratio: Rc<Cell<f32>>,
     // Rc so it can be shared with Slint callbacks without needing &mut self
     pending_resizes: Rc<RefCell<Vec<(u32, u32)>>>,
     last_cursor_pos: RefCell<LogicalPosition>,
@@ -373,18 +401,23 @@ impl<T: slint::ComponentHandle> SlintWindowHandler<T> {
     /// Applies the new size to Slint and to the baseview window, then invokes the
     /// `on_resize` callback (so an integration can notify its host).
     pub fn resize(&self, window: &mut baseview::Window, width: u32, height: u32) {
-        let scale = *self.scale_factor.borrow();
-        let physical_width = (width as f32 * scale) as u32;
-        let physical_height = (height as f32 * scale) as u32;
+        let ratio = self.scale_ratio.get().max(0.01);
+        let policy_scale = *self.scale_factor.borrow();
+        let effective = policy_scale * ratio;
+        let physical_width = (width as f32 * effective) as u32;
+        let physical_height = (height as f32 * effective) as u32;
 
-        // Update adapter with physical size and scale factor
+        // Slint keeps the design-space layout; only the effective DPI changes.
         self.adapter
-            .update_size(physical_width, physical_height, scale);
+            .update_size(physical_width, physical_height, effective);
 
-        // Notify Slint window of new size to trigger re-layout (logical size)
+        // Notify Slint window of the design-space size to trigger re-layout.
         let slint_window = self.window();
         slint_window.dispatch_event(slint::platform::WindowEvent::Resized {
             size: slint::LogicalSize::new(width as f32, height as f32),
+        });
+        slint_window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+            scale_factor: effective,
         });
 
         // Request redraw to show changes immediately
@@ -393,32 +426,42 @@ impl<T: slint::ComponentHandle> SlintWindowHandler<T> {
         // Let the integration react (e.g. request a host resize).
         (self.on_resize)(width, height);
 
-        // Resize baseview window (uses logical size, baseview handles physical conversion)
+        // The baseview policy already contains the initial user scale, so the new logical size is
+        // the design size times the ratio since then.
         window.resize(Size {
-            width: width as f64,
-            height: height as f64,
+            width: width as f64 * ratio as f64,
+            height: height as f64 * ratio as f64,
         });
+    }
+
+    /// Cloneable handle for a plugin-driven editor scale. The ratio is relative to the scale in
+    /// the window options at open time; `1.0` leaves the host policy unchanged.
+    pub fn scale_handle(&self) -> ScaleHandle {
+        ScaleHandle {
+            ratio: self.scale_ratio.clone(),
+        }
     }
 
     /// Handle a window info update from baseview (scale factor or size change).
     fn handle_window_info(&self, info: &WindowInfo) {
-        let scale = info.scale() as f32;
+        let policy_scale = info.scale() as f32;
+        let ratio = self.scale_ratio.get().max(0.01);
+        let effective = policy_scale * ratio;
         let physical_size = info.physical_size();
 
-        *self.scale_factor.borrow_mut() = scale;
+        *self.scale_factor.borrow_mut() = policy_scale;
 
-        // Update adapter with physical size
+        // Update adapter with physical size and the effective plugin scale.
         self.adapter
-            .update_size(physical_size.width, physical_size.height, scale);
+            .update_size(physical_size.width, physical_size.height, effective);
 
-        // Notify Slint of the new size (logical)
-        let logical_size = info.logical_size();
+        // Notify Slint of the design-space size (physical / effective scale).
         self.adapter
             .window
             .dispatch_event(slint::platform::WindowEvent::Resized {
                 size: slint::LogicalSize::new(
-                    logical_size.width as f32,
-                    logical_size.height as f32,
+                    physical_size.width as f32 / effective,
+                    physical_size.height as f32 / effective,
                 ),
             });
 
@@ -426,7 +469,7 @@ impl<T: slint::ComponentHandle> SlintWindowHandler<T> {
         self.adapter
             .window
             .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
-                scale_factor: scale,
+                scale_factor: effective,
             });
 
         // Deliberately does NOT invoke `on_resize`: this path runs for host- and scale-driven
@@ -565,7 +608,9 @@ impl<T: slint::ComponentHandle> baseview::WindowHandler for SlintWindowHandler<T
                         // click-then-type work in embedded DAW windows.
                         window.focus();
                         let slint_button = match button {
-                            baseview::MouseButton::Left => slint::platform::PointerEventButton::Left,
+                            baseview::MouseButton::Left => {
+                                slint::platform::PointerEventButton::Left
+                            }
                             baseview::MouseButton::Right => {
                                 slint::platform::PointerEventButton::Right
                             }
@@ -581,7 +626,9 @@ impl<T: slint::ComponentHandle> baseview::WindowHandler for SlintWindowHandler<T
                     }
                     baseview::MouseEvent::ButtonReleased { button, .. } => {
                         let slint_button = match button {
-                            baseview::MouseButton::Left => slint::platform::PointerEventButton::Left,
+                            baseview::MouseButton::Left => {
+                                slint::platform::PointerEventButton::Left
+                            }
                             baseview::MouseButton::Right => {
                                 slint::platform::PointerEventButton::Right
                             }
@@ -676,11 +723,15 @@ impl<T: slint::ComponentHandle> baseview::WindowHandler for SlintWindowHandler<T
                     EventStatus::Captured
                 }
                 BaseviewWindowEvent::Focused => {
-                    self.adapter.window.dispatch_event(WindowEvent::WindowActiveChanged(true));
+                    self.adapter
+                        .window
+                        .dispatch_event(WindowEvent::WindowActiveChanged(true));
                     EventStatus::Captured
                 }
                 BaseviewWindowEvent::Unfocused => {
-                    self.adapter.window.dispatch_event(WindowEvent::WindowActiveChanged(false));
+                    self.adapter
+                        .window
+                        .dispatch_event(WindowEvent::WindowActiveChanged(false));
                     EventStatus::Captured
                 }
                 BaseviewWindowEvent::WillClose => EventStatus::Ignored,
@@ -833,6 +884,7 @@ where
             update_handler,
             on_resize,
             scale_factor: RefCell::new(initial_scale),
+            scale_ratio: Rc::new(Cell::new(1.0)),
             pending_resizes: Rc::new(RefCell::new(Vec::new())),
             last_cursor_pos: RefCell::new(LogicalPosition::new(0.0, 0.0)),
             window_shown: RefCell::new(false),

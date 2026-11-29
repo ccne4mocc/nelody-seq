@@ -20,6 +20,19 @@ pub(crate) struct GlobalSettings {
     /// Suppress panel slides and drawing tweens. `None` follows the default (motion on).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reduce_motion: Option<bool>,
+    /// Show the four-LFO rack and let LFO links modulate. `None` follows the default (off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lfo_ui: Option<bool>,
+    /// Whole-editor scale preset: 60, 70, 80, 90 or 100 percent. `None` follows 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_scale: Option<u32>,
+}
+
+/// Editor scale presets. 100% is the maximum; values outside the set fall back to 100.
+pub(crate) const UI_SCALES: [u32; 5] = [60, 70, 80, 90, 100];
+
+pub(crate) fn ui_scale_percent(value: Option<u32>) -> u32 {
+    value.filter(|v| UI_SCALES.contains(v)).unwrap_or(100)
 }
 
 fn config_path() -> Option<PathBuf> {
@@ -85,7 +98,10 @@ pub(crate) fn save(settings: &GlobalSettings) {
         return;
     }
     LAST_WRITE.store(now, std::sync::atomic::Ordering::Relaxed);
-    let path = match config_path() { Some(path) => path, None => return };
+    let path = match config_path() {
+        Some(path) => path,
+        None => return,
+    };
     if let Some(parent) = path.parent() {
         if std::fs::create_dir_all(parent).is_err() {
             return;
@@ -109,7 +125,14 @@ mod tests {
 
     #[test]
     fn settings_round_trip_through_json() {
-        let s = GlobalSettings { theme: Some(2), scale: Some(1.25), midi_dir: None, reduce_motion: None };
+        let s = GlobalSettings {
+            theme: Some(2),
+            scale: Some(1.25),
+            midi_dir: None,
+            reduce_motion: None,
+            lfo_ui: None,
+            ui_scale: None,
+        };
         let json = serde_json::to_string(&s).unwrap();
         assert_eq!(json, r#"{"theme":2,"scale":1.25}"#);
         let back: GlobalSettings = serde_json::from_str(&json).unwrap();
@@ -119,13 +142,37 @@ mod tests {
         assert_eq!(back.reduce_motion, None);
         let motion: GlobalSettings = serde_json::from_str(r#"{"reduce_motion":true}"#).unwrap();
         assert_eq!(motion.reduce_motion, Some(true));
-        assert_eq!(serde_json::from_str::<GlobalSettings>(r#"{"theme":0,"sequencer_scale":1}"#).unwrap().theme, Some(0));
+        let lfo: GlobalSettings = serde_json::from_str(r#"{"lfo_ui":true,"ui_scale":80}"#).unwrap();
+        assert_eq!(lfo.lfo_ui, Some(true));
+        assert_eq!(lfo.ui_scale, Some(80));
+        // 120% is no longer offered; a stale or hand-edited value falls back to 100.
+        assert_eq!(ui_scale_percent(Some(60)), 60);
+        assert_eq!(ui_scale_percent(Some(70)), 70);
+        assert_eq!(ui_scale_percent(Some(80)), 80);
+        assert_eq!(ui_scale_percent(Some(90)), 90);
+        assert_eq!(ui_scale_percent(Some(100)), 100);
+        assert_eq!(ui_scale_percent(Some(120)), 100);
+        assert_eq!(ui_scale_percent(None), 100);
+        assert_eq!(
+            serde_json::from_str::<GlobalSettings>(r#"{"theme":0,"sequencer_scale":1}"#)
+                .unwrap()
+                .theme,
+            Some(0)
+        );
     }
 
     #[test]
     fn missing_and_corrupt_files_fall_back_to_defaults() {
-        assert_eq!(serde_json::from_str::<GlobalSettings>("{}").unwrap().theme, None);
-        assert_eq!(serde_json::from_str::<GlobalSettings>(r#"{"theme":1,"who":42}"#).unwrap().theme, Some(1));
+        assert_eq!(
+            serde_json::from_str::<GlobalSettings>("{}").unwrap().theme,
+            None
+        );
+        assert_eq!(
+            serde_json::from_str::<GlobalSettings>(r#"{"theme":1,"who":42}"#)
+                .unwrap()
+                .theme,
+            Some(1)
+        );
         assert!(serde_json::from_str::<GlobalSettings>("not json").is_err());
         assert_eq!(GlobalSettings::default().theme, None);
     }
@@ -162,7 +209,10 @@ mod tests {
     #[test]
     fn the_default_midi_folder_falls_back_to_temp_without_a_home() {
         assert_eq!(default_midi_dir_for_home(None), temp_midi_dir());
-        assert_eq!(default_midi_dir_for_home(Some(PathBuf::from("relative"))), temp_midi_dir());
+        assert_eq!(
+            default_midi_dir_for_home(Some(PathBuf::from("relative"))),
+            temp_midi_dir()
+        );
     }
 
     #[test]

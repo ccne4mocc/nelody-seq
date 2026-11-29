@@ -231,7 +231,7 @@ component OptSlider inherits Rectangle {
     }
     height: 27px;
     border-radius: 0px; background: transparent;
-    property <bool> editing: root.index >= 0 && OptEdit.index == root.index;
+    out property <bool> editing: root.index >= 0 && OptEdit.index == root.index;
     property <bool> focus-pending: false;
     // Backend-independent double-click detection. Some host backends do not deliver a usable
     // click count, so two presses inside this window are treated as a double-click.
@@ -462,6 +462,128 @@ component OptSlider inherits Rectangle {
     Text { x: parent.width - 60px; y: 2px; width: 60px; height: 14px; text: root.opt.text; color: Theme.text; font-size: Type.slider-value; horizontal-alignment: right; vertical-alignment: center; }
 }
 // Icon key in the function strip: the same 24px square used by the nrum toolbar.
+component LfoChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <length> text-size: Type.caption;
+    in property <string> hint: "";
+    callback clicked();
+    height: 28px; border-radius: 0px;
+    background: root.active ? Theme.c1 : (ta.has-hover ? Theme.control-hover : Theme.control);
+    border-width: 1px; border-color: Theme.border;
+    Text { width: parent.width; height: parent.height; text: root.label; color: root.active ? Theme.on-accent : Theme.text; font-size: root.text-size; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    ta := TipTouch { hint: root.hint; clicked => { root.clicked(); } }
+}
+
+// One LFO in the 2x2 rack. The colored point is the drag handle for parameter links.
+component LfoCell inherits Rectangle {
+    in property <int> index: 1;
+    in property <bool> enabled: true;
+    in property <int> wave: 0;
+    in property <int> rate-mode: 0;
+    in property <float> freq: 0.5;
+    in property <float> beats: 4;
+    in property <float> depth: 0;
+    in property <float> phase: 0;
+    in property <int> polarity: 0;
+    in property <float> anim-phase: 0;
+    in property <float> dot-y: 20;
+    in property <bool> running: true;
+    in property <[string]> wave-paths;
+    in property <[string]> wave-names;
+    callback wave-selected(int);
+    callback wave-opened(length, length);
+    callback enabled-toggled();
+    callback rate-mode-toggled();
+    callback speed-changed(float);
+    callback depth-changed(float);
+    callback phase-changed(float);
+    callback polarity-toggled();
+    out property <bool> editing: speed-slider.editing || depth-slider.editing || phase-slider.editing;
+
+    property <color> accent: root.index == 1 ? Theme.c1 : (root.index == 2 ? Theme.c2 : (root.index == 3 ? Theme.c3 : Theme.hi));
+    function format-hz(v: float) -> string {
+        if (v >= 10) { return "\{Math.round(v * 10) / 10} Hz"; }
+        return "\{Math.round(v * 100) / 100} Hz";
+    }
+    height: 28px;
+    HorizontalLayout {
+        spacing: 2px; alignment: center;
+        Rectangle {
+            width: 28px; height: 28px; background: transparent;
+            Rectangle {
+                y: 1px; width: 28px; height: 26px; border-radius: 0px;
+                background: root.accent;
+                Text { text: "\{root.index}"; color: Theme.on-accent; font-size: Type.value; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                handle-touch := TipTouch {
+                    hint: "Drag this LFO point onto a numeric parameter to link it";
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                            ModDrag.lfo = root.index;
+                            ModDrag.x = handle-touch.absolute-position.x + handle-touch.mouse-x;
+                            ModDrag.y = handle-touch.absolute-position.y + handle-touch.mouse-y;
+                        } else if (e.kind == PointerEventKind.move && ModDrag.lfo == root.index) {
+                            ModDrag.x = handle-touch.absolute-position.x + handle-touch.mouse-x;
+                            ModDrag.y = handle-touch.absolute-position.y + handle-touch.mouse-y;
+                        } else if (e.kind == PointerEventKind.up && ModDrag.lfo == root.index) {
+                            ModDrag.dropped(root.index, ModDrag.x, ModDrag.y);
+                            ModDrag.lfo = 0;
+                        } else if (e.kind == PointerEventKind.cancel) {
+                            ModDrag.lfo = 0;
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            width: 32px; height: 28px; background: transparent;
+            Text {
+                width: parent.width; height: parent.height;
+                text: "LFO \{root.index}";
+                color: root.enabled ? root.accent : Theme.text-muted;
+                opacity: root.enabled ? 1.0 : 0.65;
+                font-size: Type.caption; font-weight: 700;
+                vertical-alignment: center; overflow: elide;
+            }
+            TipTouch { hint: "Enable or disable this LFO"; clicked => { root.enabled-toggled(); } }
+        }
+        WavePicker {
+            width: 72px; height: 28px;
+            paths: root.wave-paths; names: root.wave-names; current: root.wave;
+            anim-phase: root.anim-phase; dot-y: root.dot-y; show-dot: true; running: root.running;
+            selected(i) => { root.wave-selected(i); }
+            opened(x, y) => { root.wave-opened(x, y); }
+        }
+        LfoChip { width: 28px; label: root.rate-mode == 0 ? "Hz" : "BT"; active: false; hint: "Rate mode: Hz (free-running) or BT (beat-synced)"; clicked => { root.rate-mode-toggled(); } }
+        speed-slider := OptSlider {
+            width: 78px; height: 25px;
+            opt: {
+                label: "Rate",
+                min: root.rate-mode == 0 ? 0.01 : 0.25,
+                max: root.rate-mode == 0 ? 10 : 16,
+                value: root.rate-mode == 0 ? root.freq : root.beats,
+                text: root.rate-mode == 0 ? root.format-hz(root.freq) : "\{Math.round(root.beats * 100) / 100}",
+                step: root.rate-mode == 0 ? 0.01 : 0.25,
+                number: root.rate-mode == 0 ? "\{Math.round(root.freq * 100) / 100}" : "\{Math.round(root.beats * 100) / 100}",
+                scale: 1
+            };
+            changed(v) => { root.speed-changed(v); }
+        }
+        depth-slider := OptSlider {
+            width: 54px; height: 25px;
+            hint: "Depth: 0–200% of the target range; 100% is a full sweep";
+            opt: { label: "Dep", min: 0, max: 2, value: root.depth, text: "\{Math.round(root.depth * 100)}%", step: 0.01, number: "\{Math.round(root.depth * 100)}", scale: 0.01 };
+            changed(v) => { root.depth-changed(v); }
+        }
+        phase-slider := OptSlider {
+            width: 48px; height: 25px;
+            opt: { label: "Phs", min: 0, max: 1, value: root.phase, text: "\{Math.round(root.phase * 360)}°", step: 0.01, number: "\{Math.round(root.phase * 360)}", scale: 1.0 / 360.0 };
+            changed(v) => { root.phase-changed(v); }
+        }
+        LfoChip { width: 30px; label: root.polarity == 0 ? "±" : (root.polarity == 1 ? "↑" : "↓"); text-size: Type.value; active: true; hint: "Polarity: click to cycle bipolar ±, positive ↑ (adds) and negative ↓ (subtracts)"; clicked => { root.polarity-toggled(); } }
+    }
+}
+
 component ToolKey inherits Rectangle {
     in property <string> path;
     in property <string> hint;
@@ -860,15 +982,13 @@ component ModeDropdown inherits Rectangle {
     in property <[ModeRow]> rows;
     in property <[string]> names;
     in property <int> current;
+    in property <length> menu-height: 664px;
     callback selected(int);
-    width: 460px; height: 420px;
+    width: 460px; height: root.menu-height;
     background: Theme.surface; border-width: 1px; border-color: Theme.border;
     drop-shadow-blur: 16px; drop-shadow-color: #00000055; drop-shadow-offset-y: 4px;
     clip: true;
-    ScrollView {
-        width: parent.width; height: parent.height;
-        vertical-scrollbar-policy: as-needed;
-        VerticalLayout {
+    VerticalLayout {
             spacing: 4px; padding: 8px; alignment: start;
             for r in root.rows: Rectangle {
                 width: 444px;
@@ -901,7 +1021,6 @@ component ModeDropdown inherits Rectangle {
                     if !r.has-right: Rectangle { horizontal-stretch: 1; }
                 }
             }
-        }
     }
 }
 
@@ -1076,11 +1195,16 @@ export component AppWindow inherits Window {
     // Fixed layout size: the window never resizes, so the host cannot fight over it.
     in property <length> base-width: 860px;
     in property <length> base-height: 840px;
+    in property <bool> lfo-ui: false;
+    property <length> lfo-rack-height: 94px;
+    property <length> layout-height: root.base-height + (root.lfo-ui ? root.lfo-rack-height : 0px);
     // The 796px content area splits 40/60: a 318px phase field, an 8px gutter, a 470px rack.
     property <length> view-width: 318px;
     property <length> rack-width: 470px;
     property <length> rack-x: 326px;
-    preferred-width: root.base-width; preferred-height: root.base-height;
+    in property <int> ui-scale-index: 4;
+    in property <length> mode-menu-height: 664px;
+    preferred-width: root.base-width; preferred-height: root.layout-height;
     background: @linear-gradient(135deg, Theme.bg1 0%, Theme.bg2 50%, Theme.bg3 100%);
     in property <int> mode: 0;
     // Presentation family of the active generator, from `Mode::group().rank()`: the five-block
@@ -1166,9 +1290,12 @@ export component AppWindow inherits Window {
     in property <float> lfo4-dot-y: 20.0;
     in property <bool> lfo-running: false;
     in-out property <bool> matrix-open: false;
-    in-out property <length> matrix-y: root.base-height;
+    in-out property <length> matrix-y: root.layout-height;
     changed matrix-open => {
-        root.matrix-y = root.matrix-open ? root.base-height - 300px : root.base-height;
+        root.matrix-y = root.matrix-open ? root.layout-height - 300px : root.layout-height;
+    }
+    changed layout-height => {
+        if (!root.matrix-open) { root.matrix-y = root.layout-height; }
     }
     in property <[ModRow]> mod-rows;
     in-out property <string> mod-status: "";
@@ -1506,6 +1633,8 @@ export component AppWindow inherits Window {
     callback set-theme(int);
     callback set-opt(int, float);
     callback toggle-round-steps();
+    callback toggle-lfo-ui();
+    callback set-ui-scale(int);
     callback set-scale(int);
     callback toggle-nts();
     callback toggle-free-run();
@@ -1763,7 +1892,7 @@ export component AppWindow inherits Window {
     // One fixed 860x840 coordinate space; the matrix scrolls fixed-width cells, so nothing reflows.
     // Also the keyboard root: it owns focus at startup and maps window shortcuts.
     nav := FocusScope {
-        width: root.base-width; height: root.base-height;
+        width: root.base-width; height: root.layout-height;
         init => { self.focus(); }
         key-pressed(event) => {
             if (root.handle-key(event.text)) { return accept; }
@@ -2501,6 +2630,111 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        if root.lfo-ui: Rectangle { height: 6px; background: transparent; }
+        // Four runtime LFOs in a 2x2 rack; the colored point is the drag handle for links.
+        if root.lfo-ui: Rectangle {
+            height: 88px; border-radius: 0px;
+            background: Theme.surface; border-width: 1px; border-color: Theme.border;
+            VerticalLayout {
+                padding: 5px; spacing: 3px;
+                HorizontalLayout {
+                    height: 16px; spacing: 5px;
+                    Text { text: "LFO MODULATION"; color: Theme.text-muted; font-size: Type.label; vertical-alignment: center; }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.mod-status != "" ? root.mod-status : "drag a colored point onto a parameter · click a name to disable";
+                        color: root.mod-status != "" ? Theme.c2 : Theme.text-muted;
+                        font-size: Type.label; horizontal-alignment: right; vertical-alignment: center; overflow: elide;
+                    }
+                    Rectangle {
+                        width: 58px; height: 15px; border-radius: 0px;
+                        background: root.matrix-open ? Theme.c2.with-alpha(0.55) : (matrix-touch.has-hover ? Theme.control-hover : Theme.control);
+                        Text { text: "MATRIX"; color: root.matrix-open ? Theme.on-accent : Theme.text; font-size: Type.label; horizontal-alignment: center; vertical-alignment: center; }
+                        matrix-touch := TipTouch { hint: "Show or hide the LFO modulation matrix";
+                            clicked => {
+                                root.matrix-open = !root.matrix-open;
+                                root.mode-menu-open = false;
+                                root.rate-menu-open = false;
+                                root.tuning-open = false;
+                                root.wave-menu-target = -1;
+                                root.scope-menu-open = false;
+                                root.settings-open = false;
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    height: 28px; spacing: 5px;
+                    LfoCell {
+                        horizontal-stretch: 1;
+                        index: 1; enabled: root.lfo1-enabled; wave: root.lfo1-wave; rate-mode: root.lfo1-rate-mode;
+                        freq: root.lfo1-freq; beats: root.lfo1-rate; depth: root.lfo1-depth;
+                        phase: root.lfo1-phase; polarity: root.lfo1-polarity;
+                        anim-phase: root.lfo1-anim-phase; dot-y: root.lfo1-dot-y; running: root.lfo-running;
+                        wave-paths: root.wave-paths; wave-names: root.wave-names;
+                        wave-selected(i) => { root.set-lfo-wave(1, i); }
+                        wave-opened(x, y) => { root.wave-menu-target = 1; root.wave-menu-x = x; root.wave-menu-y = y - (root.wave-paths.length * 26px + 36px); }
+                        enabled-toggled => { root.set-lfo-enabled(1, !root.lfo1-enabled); }
+                        rate-mode-toggled => { root.set-lfo-rate-mode(1, root.lfo1-rate-mode == 0 ? 1 : 0); }
+                        speed-changed(v) => { root.set-lfo-speed(1, v); }
+                        depth-changed(v) => { root.set-lfo-depth(1, v); }
+                        phase-changed(v) => { root.set-lfo-phase(1, v); }
+                        polarity-toggled => { root.set-lfo-polarity(1, Math.mod(root.lfo1-polarity + 1, 3)); }
+                    }
+                    LfoCell {
+                        horizontal-stretch: 1;
+                        index: 2; enabled: root.lfo2-enabled; wave: root.lfo2-wave; rate-mode: root.lfo2-rate-mode;
+                        freq: root.lfo2-freq; beats: root.lfo2-rate; depth: root.lfo2-depth;
+                        phase: root.lfo2-phase; polarity: root.lfo2-polarity;
+                        anim-phase: root.lfo2-anim-phase; dot-y: root.lfo2-dot-y; running: root.lfo-running;
+                        wave-paths: root.wave-paths; wave-names: root.wave-names;
+                        wave-selected(i) => { root.set-lfo-wave(2, i); }
+                        wave-opened(x, y) => { root.wave-menu-target = 2; root.wave-menu-x = x; root.wave-menu-y = y - (root.wave-paths.length * 26px + 36px); }
+                        enabled-toggled => { root.set-lfo-enabled(2, !root.lfo2-enabled); }
+                        rate-mode-toggled => { root.set-lfo-rate-mode(2, root.lfo2-rate-mode == 0 ? 1 : 0); }
+                        speed-changed(v) => { root.set-lfo-speed(2, v); }
+                        depth-changed(v) => { root.set-lfo-depth(2, v); }
+                        phase-changed(v) => { root.set-lfo-phase(2, v); }
+                        polarity-toggled => { root.set-lfo-polarity(2, Math.mod(root.lfo2-polarity + 1, 3)); }
+                    }
+                }
+                HorizontalLayout {
+                    height: 28px; spacing: 5px;
+                    LfoCell {
+                        horizontal-stretch: 1;
+                        index: 3; enabled: root.lfo3-enabled; wave: root.lfo3-wave; rate-mode: root.lfo3-rate-mode;
+                        freq: root.lfo3-freq; beats: root.lfo3-rate; depth: root.lfo3-depth;
+                        phase: root.lfo3-phase; polarity: root.lfo3-polarity;
+                        anim-phase: root.lfo3-anim-phase; dot-y: root.lfo3-dot-y; running: root.lfo-running;
+                        wave-paths: root.wave-paths; wave-names: root.wave-names;
+                        wave-selected(i) => { root.set-lfo-wave(3, i); }
+                        wave-opened(x, y) => { root.wave-menu-target = 3; root.wave-menu-x = x; root.wave-menu-y = y - (root.wave-paths.length * 26px + 36px); }
+                        enabled-toggled => { root.set-lfo-enabled(3, !root.lfo3-enabled); }
+                        rate-mode-toggled => { root.set-lfo-rate-mode(3, root.lfo3-rate-mode == 0 ? 1 : 0); }
+                        speed-changed(v) => { root.set-lfo-speed(3, v); }
+                        depth-changed(v) => { root.set-lfo-depth(3, v); }
+                        phase-changed(v) => { root.set-lfo-phase(3, v); }
+                        polarity-toggled => { root.set-lfo-polarity(3, Math.mod(root.lfo3-polarity + 1, 3)); }
+                    }
+                    LfoCell {
+                        horizontal-stretch: 1;
+                        index: 4; enabled: root.lfo4-enabled; wave: root.lfo4-wave; rate-mode: root.lfo4-rate-mode;
+                        freq: root.lfo4-freq; beats: root.lfo4-rate; depth: root.lfo4-depth;
+                        phase: root.lfo4-phase; polarity: root.lfo4-polarity;
+                        anim-phase: root.lfo4-anim-phase; dot-y: root.lfo4-dot-y; running: root.lfo-running;
+                        wave-paths: root.wave-paths; wave-names: root.wave-names;
+                        wave-selected(i) => { root.set-lfo-wave(4, i); }
+                        wave-opened(x, y) => { root.wave-menu-target = 4; root.wave-menu-x = x; root.wave-menu-y = y - (root.wave-paths.length * 26px + 36px); }
+                        enabled-toggled => { root.set-lfo-enabled(4, !root.lfo4-enabled); }
+                        rate-mode-toggled => { root.set-lfo-rate-mode(4, root.lfo4-rate-mode == 0 ? 1 : 0); }
+                        speed-changed(v) => { root.set-lfo-speed(4, v); }
+                        depth-changed(v) => { root.set-lfo-depth(4, v); }
+                        phase-changed(v) => { root.set-lfo-phase(4, v); }
+                        polarity-toggled => { root.set-lfo-polarity(4, Math.mod(root.lfo4-polarity + 1, 3)); }
+                    }
+                }
+            }
+        }
         // Thin status strip: hover descriptions and edit/export feedback live here.
         Rectangle {
             height: 20px;
@@ -2597,7 +2831,7 @@ export component AppWindow inherits Window {
 
     // Mode and Scale dropdowns; a transparent catcher closes the open list on the next click.
     if root.mode-menu-open || root.tuning-open || root.rate-menu-open || root.wave-menu-target >= 0 || root.scope-menu-open || root.edit-menu-open: Rectangle {
-        x: 0px; y: 0px; width: root.base-width; height: root.base-height;
+        x: 0px; y: 0px; width: root.base-width; height: root.layout-height;
         background: #00000066;
         TouchArea { clicked => { root.mode-menu-open = false; root.tuning-open = false; root.rate-menu-open = false; root.wave-menu-target = -1; root.scope-menu-open = false; root.edit-menu-open = false; } }
     }
@@ -2605,7 +2839,7 @@ export component AppWindow inherits Window {
     // history actions live in the strip, as they do in nrum.
     if root.edit-menu-open: Rectangle {
         x: Math.min(root.edit-menu-x, root.base-width - 300px);
-        y: Math.min(root.edit-menu-y, root.base-height - 112px);
+        y: Math.min(root.edit-menu-y, root.layout-height - 112px);
         width: 292px; height: 104px;
         border-radius: 0px; background: Theme.surface;
         border-width: 1px; border-color: Theme.border;
@@ -2642,14 +2876,15 @@ export component AppWindow inherits Window {
         }
     }
     if root.mode-menu-open: ModeDropdown {
-        x: root.mode-menu-x; y: root.mode-menu-y;
-        width: 460px; height: 420px;
+        x: Math.max(0px, Math.min(root.mode-menu-x, root.base-width - 460px));
+        y: Math.max(0px, Math.min(root.mode-menu-y, root.layout-height - root.mode-menu-height));
+        menu-height: root.mode-menu-height;
         rows: root.mode-rows; names: root.mode-names; current: root.mode;
         selected(i) => { root.set-mode(i); root.mode-menu-open = false; }
     }
     // The Scale list follows its chip, which lives in the parameter column now.
     if root.tuning-open: DropdownList {
-        x: scale-chip.absolute-position.x; y: Math.min(scale-chip.absolute-position.y + scale-chip.height + 2px, root.base-height - 302px);
+        x: scale-chip.absolute-position.x; y: Math.min(scale-chip.absolute-position.y + scale-chip.height + 2px, root.layout-height - 302px);
         width: 220px; height: 300px;
         options: root.scale-names; current: root.scale-index;
         selected(i) => { root.set-scale(i); root.tuning-open = false; }
@@ -2730,7 +2965,7 @@ export component AppWindow inherits Window {
     // Parked off-screen when closed so the closing animation can play. Tie the scrim to the
     // animated position, not the boolean, so it cannot swallow clicks while the panel travels out.
     if root.settings-x < root.base-width: Rectangle {
-        x: 0px; y: 0px; width: root.base-width; height: root.base-height;
+        x: 0px; y: 0px; width: root.base-width; height: root.layout-height;
         background: #00000066;
         TouchArea { clicked => { root.settings-open = false; } }
     }
@@ -2738,7 +2973,7 @@ export component AppWindow inherits Window {
         // Parked off-window, so it must leave the tab order and the AT tree entirely; tying
         // visibility to the animated position keeps the slide-out playable.
         visible: root.settings-x < root.base-width;
-        x: root.settings-x; y: 0px; width: 300px; height: root.base-height;
+        x: root.settings-x; y: 0px; width: 300px; height: root.layout-height;
         background: Theme.surface; border-width: 1px; border-color: Theme.border;
         drop-shadow-blur: 16px; drop-shadow-color: #00000055; drop-shadow-offset-y: 4px;
         animate x { duration: root.reduce-motion ? 0ms : 140ms; easing: ease-in-out; }
@@ -2808,6 +3043,17 @@ export component AppWindow inherits Window {
             Text { text: "INTERFACE"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             Rectangle {
                 height: 26px; border-radius: 0px;
+                background: root.lfo-ui ? Theme.c1 : (lfo-touch.has-hover ? Theme.control-hover : Theme.control);
+                Text { x: 8px; width: parent.width - 16px; text: root.lfo-ui ? "LFO RACK: ON" : "LFO RACK: OFF"; color: root.lfo-ui ? Theme.on-accent : Theme.text; font-size: Type.caption; vertical-alignment: center; }
+                lfo-touch := TipTouch { hint: "Show the LFO rack and enable saved LFO links"; clicked => { root.toggle-lfo-ui(); } }
+            }
+            Text { text: "Shows the four LFO cells and modulation matrix. Off disables LFO modulation; saved links stay in the project."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
+            Text { text: "LFO values refresh on loop start/repeat; DAW LFOs are recommended for continuous modulation."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
+            Text { text: "UI SCALE"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
+            Selector { width: 266px; options: ["60%", "70%", "80%", "90%", "100%"]; current: root.ui-scale-index; text-size: Type.caption; selected(i) => { root.set-ui-scale(i); } }
+            Text { text: "Scales the whole editor view. 100% is the maximum."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
+            Rectangle {
+                height: 26px; border-radius: 0px;
                 background: root.reduce-motion ? Theme.c1 : (motion-touch.has-hover ? Theme.control-hover : Theme.control);
                 Text { x: 8px; width: parent.width - 16px; text: root.reduce-motion ? "REDUCE MOTION: ON" : "REDUCE MOTION: OFF"; color: root.reduce-motion ? Theme.on-accent : Theme.text; font-size: Type.caption; vertical-alignment: center; }
                 motion-touch := TipTouch { hint: "Skip panel slides and note tweens"; clicked => { root.toggle-reduce-motion(); } }
@@ -2875,10 +3121,78 @@ export component AppWindow inherits Window {
     }
     }
 
+    // Read-only modulation matrix, sliding up from below.
+    if root.lfo-ui && root.matrix-y < root.layout-height: Rectangle {
+        x: 0px; y: 0px; width: root.base-width; height: root.layout-height;
+        background: #00000055;
+        TouchArea { clicked => { root.matrix-open = false; } }
+    }
+    Rectangle {
+        visible: root.lfo-ui;
+        x: 0px; y: root.matrix-y; width: root.base-width; height: 300px;
+        background: Theme.surface; border-width: 1px; border-color: Theme.border;
+        drop-shadow-blur: 16px; drop-shadow-color: #00000055; drop-shadow-offset-y: -4px;
+        animate y { duration: root.reduce-motion ? 0ms : 150ms; easing: ease-in-out; }
+        VerticalLayout {
+            padding: 10px; spacing: 6px;
+            HorizontalLayout {
+                height: 24px;
+                Text { text: "MODULATION MATRIX"; color: Theme.c1; font-size: Type.title; font-weight: 700; vertical-alignment: center; }
+                Text { horizontal-stretch: 1; text: "drag an LFO point onto a parameter to link · × removes a link"; color: Theme.text-muted; font-size: Type.value; horizontal-alignment: right; vertical-alignment: center; }
+                Rectangle {
+                    width: 62px; height: 24px; border-radius: 0px;
+                    background: matrix-close.has-hover ? Theme.hi : Theme.control;
+                    Text { text: "CLOSE"; color: matrix-close.has-hover ? Theme.on-accent : Theme.text; font-size: Type.value; horizontal-alignment: center; vertical-alignment: center; }
+                    matrix-close := TipTouch { hint: "Close the modulation matrix"; clicked => { root.matrix-open = false; } }
+                }
+            }
+            HorizontalLayout {
+                height: 18px; spacing: 6px;
+                Text { width: 38px; text: "LFO"; color: Theme.text-muted; font-size: Type.caption; }
+                Text { width: 220px; text: "SOURCE"; color: Theme.text-muted; font-size: Type.caption; }
+                Text { width: 150px; text: "TARGET"; color: Theme.text-muted; font-size: Type.caption; }
+                Text { width: 70px; text: "BASE"; color: Theme.text-muted; font-size: Type.caption; horizontal-alignment: right; }
+                Text { width: 70px; text: "VALUE"; color: Theme.text-muted; font-size: Type.caption; horizontal-alignment: right; }
+                Text { width: 70px; text: "DELTA"; color: Theme.text-muted; font-size: Type.caption; horizontal-alignment: right; }
+                Text { width: 24px; text: ""; }
+            }
+            if root.mod-rows.length == 0: Text {
+                text: "No links yet. Drag a colored LFO point onto any numeric parameter.";
+                color: Theme.text-muted; font-size: Type.value; wrap: word-wrap;
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                vertical-scrollbar-policy: as-needed;
+                VerticalLayout {
+                    spacing: 2px;
+                    for row in root.mod-rows: Rectangle {
+                        height: 28px; border-radius: 0px;
+                        background: row.lfo == 1 ? Theme.c1.with-alpha(0.08) : (row.lfo == 2 ? Theme.c2.with-alpha(0.08) : (row.lfo == 3 ? Theme.c3.with-alpha(0.08) : Theme.hi.with-alpha(0.05)));
+                        HorizontalLayout {
+                            padding-left: 6px; padding-right: 6px; spacing: 6px;
+                            Text { width: 38px; text: "\{row.lfo}"; color: row.lfo == 1 ? Theme.c1 : (row.lfo == 2 ? Theme.c2 : (row.lfo == 3 ? Theme.c3 : Theme.hi)); font-size: Type.value; font-weight: 700; vertical-alignment: center; }
+                            Text { width: 220px; text: row.source; color: Theme.text-muted; font-size: Type.value; vertical-alignment: center; overflow: elide; }
+                            Text { width: 150px; text: row.target; color: Theme.text; font-size: Type.value; vertical-alignment: center; overflow: elide; }
+                            Text { width: 70px; text: row.base; color: Theme.text-muted; font-size: Type.value; horizontal-alignment: right; vertical-alignment: center; }
+                            Text { width: 70px; text: row.value; color: Theme.c2; font-size: Type.value; horizontal-alignment: right; vertical-alignment: center; }
+                            Text { width: 70px; text: row.delta; color: Theme.text-muted; font-size: Type.value; horizontal-alignment: right; vertical-alignment: center; }
+                            Rectangle {
+                                width: 24px; height: 28px; border-radius: 0px;
+                                background: delete-touch.has-hover ? Theme.c3.with-alpha(0.65) : transparent;
+                                Text { width: parent.width; height: parent.height; text: "×"; color: delete-touch.has-hover ? Theme.on-accent : Theme.text-muted; font-size: Type.title; horizontal-alignment: center; vertical-alignment: center; }
+                                delete-touch := TipTouch { hint: "Remove this LFO-to-parameter link"; clicked => { root.delete-mod(row.lfo, row.target-id); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Linked-LFO tooltip below the hovered parameter; no TouchArea, so it never steals the drag.
     if ModHover.target >= 0 && ModView.view(ModHover.target).linked && !root.matrix-open && ModDrag.lfo == 0: Rectangle {
         x: Math.max(6px, Math.min(ModHover.x, root.base-width - 326px));
-        y: Math.min(ModHover.y + 2px, root.base-height - 26px);
+        y: Math.min(ModHover.y + 2px, root.layout-height - 26px);
         width: 320px; height: 22px;
         border-radius: 0px; background: Theme.surface;
         border-width: 1px; border-color: Theme.c3;

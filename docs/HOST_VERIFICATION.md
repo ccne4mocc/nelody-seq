@@ -6,13 +6,13 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 
 ## Build under test
 
-- Version: 1.0.4
+- Version: 1.0.5
 - Bundles: `target/bundled/nelody-seq.clap`, `target/bundled/nelody-seq.vst3`
 - Build command: `cargo xtask bundle nelody-seq --release`
 - Date: 2026-11-29
 
-The automated checks below were re-run for 1.0.4. The manual host rows below were recorded against
-the 1.0.0 code and have not been re-run for 1.0.4.
+The automated checks below were re-run for 1.0.5. The manual host rows below were recorded against
+the 1.0.0 code and have not been re-run for 1.0.5.
 
 ## Automated checks
 

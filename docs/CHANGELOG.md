@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 1.0.5 — Live LFO rack and view scaling
+
+- The LFO rack and modulation matrix return as an optional 94px rack above the status strip,
+  switched from Settings; the editor grows by the rack height instead of overlaying the signal
+  band.
+- The editor can be scaled to 60, 70, 80, 90 or 100% from Settings. The window resizes with the
+  scale, and the vendored Slint baseview patch maps the new logical size back to the host.
+- Wheel events now use the pointer position, so the mode banner and tick rail receive their own
+  scroll events; the rail steps modes on wheel and the LFO refresh follows the host clock.
+
 ## 1.0.4 — The Phase Field
 
 - **Header and selector ordering.** The randomize-after and regenerate-after fields moved into the

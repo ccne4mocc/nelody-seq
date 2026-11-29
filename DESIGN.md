@@ -230,7 +230,8 @@ A fixed 860×840 logical-pixel window. The host supplies the frame; there are no
 responsive reflow. A 34px tick rail runs the full height at the left. The content column is inset
 16px from the rail and 14px from the right edge. Top to bottom: a 58px header, a 1px rule, 6px of
 air, a 380px work row, a 24px function strip, 4px of air, the signal band (about 292px at the
-default window), a 1px rule, a 34px utility footer and a 20px status strip.
+default window), a 1px rule, a 34px utility footer, an optional 94px LFO rack and a 20px status
+strip.
 
 The header holds the active mode as the poster on its first row, with the Generate, Randomize and
 Settings actions right-aligned. The second row carries the wordmark, channel and track on the left
@@ -318,8 +319,8 @@ status strip, click selects it, the wheel steps it, and the banner retains the a
 ### Mode menu
 
 A grouped list under the banner. Group headers carry a 3×9 phosphor tick instead of a family code;
-the active mode is a phosphor row with on-phosphor text. The list is 460×420 and scrolls; headers
-are 18px, rows 24px.
+the active mode is a phosphor row with on-phosphor text. The list is 460×664 and does not scroll;
+headers are 18px, rows 24px.
 
 ### Signal band (signature)
 
