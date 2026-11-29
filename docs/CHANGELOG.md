@@ -2,17 +2,53 @@
 
 ## Unreleased
 
-- The MIDI roll can now edit pitch. `PITCH` draws a note on an empty step, transposes a ghost
-  note with a vertical drag and sets a rest on right-click. The pitch is an absolute MIDI note
-  stored in the persisted edit overlay (`PITCH_AUTO` follows the generator), so it survives
-  Generate, rotate and mirror while remaining visible in the scheduler, the export and the
-  current-loop ghost. A manual note bypasses scale and tuning cents; `CLR`/`CLR ALL` restore the
-  generator's pitch.
-- The roll range now includes the current loop, not only recorded events, so a fresh editor
-  cannot clip the ghost. Pitch edit mode adds an octave of air above and below, and the roll
-  exposes note rectangles for precise pointer hit-testing.
-- A 2px orange tick marks manually pitched notes; the status strip reports
-  `PITCH <note> (manual)`.
+## 1.0.4 — The Phase Field
+
+- **Header and selector ordering.** The randomize-after and regenerate-after fields moved into the
+  utility footer below the roll, matching nrum's button and function placement. The generator tick
+  rail numbers the same grouped order as the selector, so 01 Euclidean, 02 Oscillator / Phase and
+  03 L-System Grammar line up. The active mode is now the 34px poster mark; the meta line carries
+  `NELODY SEQ`, the track and the clock, and Cyan is the fresh default theme. Hover copy names each
+  control and its effect.
+- **Header and function strip.** `GENERATE`, `RANDOMIZE` and `SETTINGS` sit in the header's first
+  row; the meta row carries the channel, clock, rate and HOST/FREE switch. `INVERT`, `MIRROR`,
+  `EDIT`, `HISTORY`, `UNDO`, `REDO`, `CLR ALL`, the GATE snap, zoom, FIT, V−/V+ and `FOLLOW` share
+  a 24px function strip above the roll. The generator tick rail steps through the mode list on the
+  wheel.
+- **LOOP editor.** `EDIT` opens a dedicated left-to-right piano-roll matrix instead of editing the
+  history tape. It exposes the full nrum-style tool set — HIT, PROB, ACC, CLR, RAT, TIME, GATE and
+  PITCH — with a keyboard step/pitch cursor and a 3×3 mode popup; undo/redo, clear-all, follow and
+  gate snap live in the strip. Cycle cells show velocity as height, probability as opacity, ratchets
+  as segments, offsets as position, manual pitch as a red tick and edits as red outlines. `HISTORY`
+  remains the read-only right-to-left record. The grid is pure path geometry with a per-pattern
+  cache, so a 1024-step loop does not allocate a cell per step or rebuild at 30 fps.
+- **Editor redesign: Phase Field.** The editor is now a phosphor field instrument: a 34px tick rail
+  of thirty generator marks, a 58px poster banner, a 318px phase field beside a 470px two-column
+  fader rack, a 24px function strip, the signal band and a 34px utility footer over the status row.
+  Faders are 27px measured lines with 4px rails and square handles; the tuning block stays anchored
+  at the foot of the rack and the parameter grid scrolls above it.
+- **Tall rack and full-height roll.** The editor grows to 860×840, the work row to 380px, and the
+  signal band to about 292px. Every acid, Markov and oscillator fader row is visible without
+  scrolling, the phase drawing gains a 12px inset, and the roll viewbox fills the band height
+  beside the piano keys at every zoom.
+- **Tuning row.** ROOT shows a note name, SCALE takes the free width, EDO appears only when active,
+  and the NTS toggle is paired with a BEND range field. Wheel-down now steps every value field and
+  the tick rail down/previous, so the whole editor uses one wheel direction.
+- **Piano-key gutter.** The roll and history now carry a 54px piano keyboard on the left, so pitch
+  rows can be read by eye; C labels mark each octave.
+- The four themes are four phosphor stocks — Cyan (default), Amber, Ice and Magenta — with stable
+  `#[id]` values. The display names changed; the control order did not.
+- The mode list uses a phosphor tick for its group header, and the scale dropdown opens wide
+  enough to read a scale name.
+- A new ignored `write_ui_stills` test renders the default, menu, settings, edit, popup and
+  four-theme states for design review; `write_ui_frames` still produces the README animation. The
+  README demo GIF and the social preview card were refreshed from the new editor.
+- Pitch editing is absolute: `PITCH` in LOOP draws a note, transposes it vertically and rests it
+  on right-click. The override lives in the persisted edit overlay (`PITCH_AUTO` follows the
+  generator), survives Generate/rotate/mirror and reaches the scheduler, export and both signal
+  views. A manual note bypasses scale and tuning cents; `CLR`/`CLR ALL` restore it.
+- The HISTORY range now includes the current loop, not only recorded events, so a fresh editor
+  cannot clip the ghost; a 2px red tick marks a manually pitched note in the record.
 - Text fields now support the system clipboard: Ctrl+C/Ctrl+V/Ctrl+X/select-all work in the
   parameter editors and the MIDI export folder, and clicking the editor claims keyboard focus in
   parented host windows so pasted text arrives.

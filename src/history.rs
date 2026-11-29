@@ -66,23 +66,8 @@ pub struct Roll {
     pub pattern_edited: String,
     /// The ghost occurrence(s) of one held step, outlined by the signal x-ray.
     pub probe: String,
-    /// Ghost notes in the 800x200 viewbox, for pointer hit-testing.
-    pub hits: Vec<NoteHit>,
     pub lo: i32,
     pub hi: i32,
-}
-
-/// One drawn ghost note in the roll's coordinate space.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct NoteHit {
-    pub step: usize,
-    pub note: u8,
-    pub x0: f32,
-    pub y0: f32,
-    pub x1: f32,
-    pub y1: f32,
-    /// The pitch came from the manual overlay.
-    pub manual: bool,
 }
 
 /// One note of the current loop, already resolved through `pitch_for`.
@@ -118,10 +103,6 @@ pub struct Overlay<'a> {
     pub swing_steps: f32,
     /// Step held by the signal x-ray, if any; its ghost outline is written to `Roll::probe`.
     pub probe: Option<usize>,
-    /// Extra semitones of range above and below the notes, for drawing outside the line.
-    pub pad: i32,
-    /// Frozen pitch range while the pointer is drawing; replaces the computed range.
-    pub range: Option<(i32, i32)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -202,20 +183,12 @@ pub fn build_with_grid(
             mx = Some(mx.map_or(n, |v| v.max(n)));
         }
     }
-    let (lo, hi) = if let Some(range) = overlay.and_then(|o| o.range) {
-        clamped_range(range.0, range.1)
-    } else {
-        let (lo, hi) = match (mn, mx) {
-            (Some(mn), Some(mx)) => {
-                let pad = overlay.map_or(0, |o| o.pad.max(0));
-                (
-                    (mn - pad).div_euclid(12) * 12,
-                    ((mx + pad).div_euclid(12) + 1) * 12,
-                )
-            }
-            _ => (48, 72),
-        };
-        clamped_range(lo, hi)
+    let (lo, hi) = match (mn, mx) {
+        (Some(mn), Some(mx)) => clamped_range(
+            mn.div_euclid(12) * 12,
+            (mx.div_euclid(12) + 1) * 12,
+        ),
+        _ => (48, 72),
     };
     let rows = (hi - lo) as f32;
     let rh = h / rows;
@@ -317,15 +290,6 @@ fn pattern_overlay(roll: &mut Roll, o: &Overlay, window_ms: u64, w: f32, lo: i32
             let top = y + 0.5;
             let bottom = y + rh - 0.5;
             rect(&mut roll.pattern, x0, top, x0 + bw, bottom);
-            roll.hits.push(NoteHit {
-                step: note.step,
-                note: note.note,
-                x0,
-                y0: top,
-                x1: x0 + bw,
-                y1: bottom,
-                manual: note.manual,
-            });
             if note.manual {
                 rect(&mut roll.pattern_edited, x0, top, (x0 + 2.0).min(x0 + bw), bottom);
             }
@@ -510,7 +474,7 @@ mod tests {
     #[test]
     fn overlay_probe_outlines_only_the_held_step() {
         let notes = loop_notes();
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: Some(2), pad: 0, range: None };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: Some(2) };
         let mut evs = vec![];
         let r = build(&mut evs, 10_000, 2_000, 600.0, 96.0, Some(&o));
         assert!(!r.probe.is_empty(), "the held step should have an outline");
@@ -521,7 +485,7 @@ mod tests {
     #[test]
     fn overlay_projects_the_loop_backwards_and_wraps() {
         let notes = loop_notes();
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
         let mut evs = vec![];
         let r = build(&mut evs, 10_000, 2_000, 600.0, 96.0, Some(&o));
         assert!(r.pattern.starts_with("M562.5 "), "step 0 should sit one step (37.5 px) left of now: {}", r.pattern);
@@ -533,28 +497,15 @@ mod tests {
         // With no recording, the current loop still defines the range; 60..71 snaps outward to
         // two octaves starting at C4.
         assert_eq!((r.lo, r.hi), (60, 84));
-        assert!(!r.hits.is_empty(), "the ghost must expose hit rectangles");
     }
 
     #[test]
-    fn manual_pitch_pad_expands_the_range_and_marks_the_note() {
+    fn manual_pitch_still_gets_a_marker_in_history() {
         let mut notes = loop_notes();
         notes[2].manual = true;
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 12, range: None };
-        let mut evs = vec![];
-        let r = build(&mut evs, 10_000, 2_000, 800.0, 200.0, Some(&o));
-        assert!(r.lo <= 48 && r.hi >= 84, "padded range was {}..{}", r.lo, r.hi);
-        assert!(r.pattern_edited.starts_with('M'), "manual notes need a marker");
-        assert!(r.hits.iter().any(|h| h.manual && h.step == 2));
-        assert!(r.hits.iter().all(|h| h.x0 >= 0.0 && h.x1 <= 800.0));
-    }
-
-    #[test]
-    fn frozen_pitch_range_ignores_moving_notes() {
-        let notes = loop_notes();
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 12, range: Some((36, 96)) };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
         let r = build(&mut vec![], 10_000, 2_000, 800.0, 200.0, Some(&o));
-        assert_eq!((r.lo, r.hi), (36, 96));
+        assert!(r.pattern_edited.starts_with('M'), "manual notes need a marker");
     }
 
     #[test]
@@ -573,7 +524,7 @@ mod tests {
             6_000,
             600.0,
             96.0,
-            Some(&Overlay { notes: &detuned, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None, pad: 0, range: None }),
+            Some(&Overlay { notes: &detuned, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None }),
         );
         let b = build(
             &mut evs,
@@ -581,7 +532,7 @@ mod tests {
             6_000,
             600.0,
             96.0,
-            Some(&Overlay { notes: &plain, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None, pad: 0, range: None }),
+            Some(&Overlay { notes: &plain, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None }),
         );
         assert!(a.hi - a.lo >= 24);
         // The cent offset shifts the note inside its row, so the geometry must differ.
@@ -613,7 +564,7 @@ mod tests {
     fn slide_connectors_follow_the_pattern_ghost() {
         let mut notes = loop_notes();
         notes[0].slide = true;
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 4.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 4.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
         let mut evs = vec![];
         let r = build(&mut evs, 10_000, 2_000, 600.0, 96.0, Some(&o));
         assert!(r.pattern_slides.starts_with('M'), "missing slide connector: {}", r.pattern_slides);
@@ -626,11 +577,11 @@ mod tests {
         assert_eq!(none.pattern.trim(), "M0 0");
         let notes = loop_notes();
         // A one-step loop over a long window would otherwise repeat forever.
-        let o = Overlay { notes: &notes[..1], step_ms: 1.0, phase_steps: 0.0, loop_steps: 1.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
+        let o = Overlay { notes: &notes[..1], step_ms: 1.0, phase_steps: 0.0, loop_steps: 1.0, swing_steps: 0.0, probe: None };
         let r = build(&mut evs, 1_000, 60_000, 600.0, 96.0, Some(&o));
         assert!(r.pattern.matches('M').count() <= crate::sequence::MAX_STEPS);
         // A non-finite clock produces no overlay instead of a broken path.
-        let bad = Overlay { notes: &notes, step_ms: f32::NAN, phase_steps: 0.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
+        let bad = Overlay { notes: &notes, step_ms: f32::NAN, phase_steps: 0.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
         assert_eq!(build(&mut evs, 1_000, 6_000, 600.0, 96.0, Some(&bad)).pattern.trim(), "M0 0");
     }
 }

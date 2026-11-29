@@ -144,7 +144,7 @@ swung onset, so gate length follows the shift.
 
 ## MIDI history
 
-The bottom panel is a piano roll that scrolls right to left. `Shared::record` packs
+The HISTORY view is a read-only piano roll that scrolls right to left. `Shared::record` packs
 `(timestamp_ms, note, velocity, on/off, cents)` into one atomic word per event; the editor
 snapshots the ring and `history::build_with_grid` pairs NoteOn/NoteOff into segments, clips them
 to the window, and emits SVG paths for black-key rows, alternating bars, step/beat/bar and C-row
@@ -160,9 +160,7 @@ row, so NTS pitches are visible as microtonal offsets.
 
 The range is computed from the recording **and** the current-loop ghost, so a fresh editor
 cannot clip a pattern that has not played yet, and snapped outward to whole octaves with a
-two-octave minimum. In `PITCH` edit mode one octave of padding is added above and below, and the
-build returns `Roll::hits` rectangles in the 800×200 viewbox so the editor can hit-test a ghost
-note instead of guessing a step from x alone.
+two-octave minimum. HISTORY does not accept pointer edits; `EDIT` switches to LOOP.
 
 `history_overlay` adds a fourth path: the current loop projected backwards from the playhead, so
 a regeneration, a randomize or a transport jump shows up as a mismatch between the outline and
@@ -183,8 +181,26 @@ rotate and mirror, exactly like hit and accent. `pitch_for_values()` returns an 
 with zero cents: a hand-drawn note is a semitone target, not a scale degree, so changing Root,
 Scale or EDO does not move it and NTS does not detune it. `clear_cell` and `CLR ALL` remove it.
 Because the override lives in `Pattern`, the scheduler, MIDI export and the current-loop ghost all
-read it through the existing `pitch_for()` path without a second lookup. The roll's pitch range is
-frozen while `PITCH` mode is active so a drag cannot shift the rows under the pointer.
+read it through the existing `pitch_for()` path without a second lookup.
+
+## LOOP editor
+
+`src/loop_view.rs` is the editable counterpart: one left-to-right loop, step columns against pitch
+rows, in an 800×200 viewbox. The editor builds a `loop_view::Note` per step from `Pattern` and
+`EditView` (pitch overrides, hit overrides, velocity, probability, ratchet, offset, gate, slide),
+then emits path strings for the hairline grid, four probability layers, ratchet segments, force
+marks, edited outlines, manual-pitch ticks and slide connectors, plus `Hit` rectangles for pointer
+mapping. The pitch range is computed from the current cells plus one octave, snapped outward and
+kept at least two octaves tall; it is keyed on the generator snapshot without `edit_rev`, so a
+pitch drag cannot move the rows under the pointer. Paths and hit rectangles are cached in
+`LoopCache` and rebuilt only when the pattern or edit revision changes.
+
+`EDIT` enters LOOP and opens the mode popup; `HISTORY` returns. The modes are `HIT`, `PROB`, `ACC`,
+`CLR`, `RAT`, `TIME`, `GATE` and `PITCH`. `HIT`/`PROB`/`ACC`/`CLR`/`RAT`/`TIME` operate on the step;
+`GATE` streams a length drag from the note onset; `PITCH` forces the hit on, writes an absolute
+note and transposes on vertical drag; right-click sets a rest. The cursor is `step`/`pitch`; arrows
+move it, Home/End jump, Enter/Space applies the active mode, and the status strip reports the cell.
+Undo/redo and `CLR ALL` share the existing `EditHistory`; `CLR ALL` is undoable.
 
 ## MIDI export
 
@@ -267,19 +283,21 @@ variation comes from Generate, Randomize and the knobs.
   (or `$HOME/.config/nelody-seq/settings.json`, `%APPDATA%` on Windows): theme, editor scale and
   MIDI export folder only. The export folder stays unset unless the user chooses one, so it
   follows the per-user default. Loaded at editor open, written on a 750 ms debounce and forced on
-  editor close. The fresh default palette is **Forest**; a stored global theme or the project's
-  `theme` parameter overrides it.
+  editor close. The fresh default is the **Cyan** phosphor stock (the `forest` enum id, kept so
+  existing projects load); a stored global theme or the project's `theme` parameter overrides it.
 - **The MIDI history ring is not persisted**: it is performance state, cleared by a restart.
 
 ## UI contracts
 
-- `ViewNode` is a panel coordinate in a 210×210 viewbox; the ModePanel renders it at 300px via
-  `px-per-unit`. Keep new geometry in the 210-unit space; do not pre-scale.
+- `ViewNode` is a panel coordinate in a 210×210 viewbox; the ModePanel renders it in the square
+  `side` of its 318×380 field, inset 12px from the field edges, with `px-per-unit` derived from
+  that side. Keep new geometry in the 210-unit space; do not pre-scale.
 - `ViewNode.link-step` records the display step a mark came from, or -1 for pure structure.
   The piano roll uses it for the signal x-ray: holding a roll column lights the matching marks,
   and holding a mark outlines that step's ghost occurrences in the roll (`history-probe`). The
   cache the pointer probe reads is rebuilt in `push_view`, never derived from the rendered model.
-- The editor layout is fixed at 860×697 and the window never resizes; the extra row is the bottom status strip.
+- The editor layout is fixed at 860×840 and the window never resizes; the extra rows are the
+  utility footer and the bottom status strip.
 - The mode panel has seven path slots: `edges` (framing), `fills` (translucent polygons),
   `solid` (strong polygons), `slid` and `jumped` (acid tone classes), `lines` (contours) and
   `hand` (playhead). Acid piano-roll notes are routed by one precedence rule — octave jump,
@@ -323,29 +341,25 @@ variation comes from Generate, Randomize and the knobs.
 - Clock rate is one `RateField`. The wheel walks `Rate::RATE_ORDER` (base, dotted, triplet per
   value); a double-click opens an inline text field that accepts the enum labels or aliases
   (`1/16t`, `1/16.`, `1/16d`). The enum keeps host-state order; new divisions are appended.
-- The MIDI history panel is a stack of paths in an 800×200 viewbox inside a card that stretches
-  from the description to the bottom controls (preferred 187px so the fixed column sums exactly),
-  driven entirely from `history::build_with_grid` output. Zoom and pan are applied with the
-  `viewbox-*` properties, so no geometry is rebuilt. The roll follows the clock automatically;
-  entering any edit mode freezes the editor timestamp so notes stay under the pointer, and a
-  stopped clock allows inspection panning. Both slim scrollbars are draggable; the wheel pans
-  vertically and Alt+wheel (or Shift+wheel) pans horizontally when zoomed in. Entering an edit
-  mode zooms horizontally until a step is at least ~6.5 logical px wide, and the viewport anchors
-  to the newest edge while following/editing. The `−`/`+`/`FIT` controls sit in the left gutter
-  below NOTE/MIRROR/INVERT; the vertical scrollbar owns a 14 px right-hand gutter outside the
-  note-edit hit area. Step and beat grid lines are suppressed once they
-  approach pixel spacing; grid strokes use the theme text colour so they remain visible in every
-  palette. Note layers encode velocity, width encodes gate and slide connectors are a separate
-  stroke. The overlay is outline-only so the recorded notes
-  stay readable underneath. `MIRROR` and `INVERT` are ordinary horizontal text buttons stacked
-  under `EDIT` in the left gutter, matching the edit button's width and styling. They no longer
-  use rotated SVG label assets.
-- The edit row is `NOTES`, `PITCH`, `ADV`, then the advanced chips. `PITCH` draws on an empty
-  step (forces the hit on and writes an absolute note), transposes vertically on a ghost note
-  and sets a rest on right-click. It uses the cached `Roll::hits`, so the note under the pointer
-  wins over the x-to-step mapping; the range pad is one octave while it is active. A 2px orange
-  tick on the ghost marks a manual pitch; the status strip reports `PITCH <note> (manual)`.
-  Gates still resize horizontally in `NOTES`, so pitch and length never share a gesture.
+- The signal band is a stack of paths in an 800×200 viewbox below a 24px function strip. HISTORY
+  is driven by `history::build_with_grid`; LOOP by `loop_view::build`. Zoom and pan use
+  `viewbox-*` properties, so scrolling never rebuilds geometry. HISTORY follows the clock
+  automatically; a stopped clock allows inspection panning. LOOP is one loop: linear step
+  scrolling, `FOLLOW` to keep the played step in view, and both slim scrollbars are draggable.
+  `−`/`+` zoom both axes, `V−`/`V+` zoom pitch rows only. `INVERT`, `MIRROR`, `EDIT`, `HISTORY`,
+  `UNDO`, `REDO`, `CLR ALL`, the GATE snap, `FOLLOW` and the zoom cluster live in the function strip
+  above the band; the band itself holds the piano-key gutter, the plot, scrollbars and the mode
+  popup. RANDOMIZE AFTER, its scope gear, REGENERATE AFTER and `EXPORT MIDI` sit in the 34px footer
+  below the band. The popup is a 3×3 mode grid only.
+- The LOOP pointer path sends normalized viewbox x/y to Rust; `LoopCache` hit rectangles win over
+  the column mapping so a long gate can still be grabbed. `EDIT` enters LOOP and opens the mode
+  popup; `HISTORY` returns. The cursor is step × pitch; arrows, Home/End and Enter drive it, and
+  the status strip reports the current cell. `PITCH` forces the hit on and writes an absolute
+  note; `GATE` streams a length drag; `CLR ALL` is undoable and uses the attention red only on
+  hover/armed text.
+- HISTORY and LOOP both use `MIRROR`/`INVERT` in the function strip above the band; selected state
+  is the phase-field phosphor fill, never a decorative tint. Manual pitch marks stay red in
+  HISTORY and LOOP.
 - The tuning row chips (Root/Scale/EDO/Oct/NTS) replace the drum-lane chips. The Scale chip
   opens a dropdown list under the row; the mode header opens the same kind of list under
   itself. EDO divisions sit in this row so custom equal divisions stay beside the scale, and
@@ -367,6 +381,7 @@ variation comes from Generate, Randomize and the knobs.
   The open mode list keeps the wheel for its own scrolling. The group labels and order are shared
   with nrum seq; `Fractal` is reserved for the fractal mode wave and renders no header while empty.
 - The mode dropdown is grouped by `Mode::group()` and laid out in two columns; `ModeRow` pairs two host indices per row (`left`/`right`) and group headers stay full-width. Sorting and pairing are display-only, so host indices never move.
+- The generator tick rail numbers that same displayed order (`mode-order`), so 01 Euclidean, 02 Oscillator / Phase and 03 L-System Grammar line up with the selector; the rail wheel walks the same order. The randomize-after and regenerate-after fields live in the header's second row and reuse the compact `OptSlider` path.
 - New geometric modes use their natural 2-D view: Hilbert curve grid, Ulam spiral, Hénon
   attractor. The Euclidean necklace stays a ring because the 2-D necklace is the clearest
   reading of the rhythm.

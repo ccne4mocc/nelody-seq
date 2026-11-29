@@ -7,6 +7,7 @@ mod globals;
 mod help;
 mod history;
 mod keys;
+mod loop_view;
 mod midi_export;
 mod modes;
 mod modulation;
@@ -35,42 +36,46 @@ use tuning::MAX_EDO;
 
 #[derive(Enum, PartialEq, Eq, Clone, Copy, Debug)]
 pub enum Theme {
-    #[id = "aurora"] #[name = "Sketch"] Sketchbook,
-    #[id = "neon"] #[name = "Neon"] Neon,
-    #[id = "lava"] #[name = "Lava"] Lava,
-    #[id = "forest"] #[name = "Forest"] Forest,
+    #[id = "aurora"] #[name = "Amber"] Sketchbook,
+    #[id = "neon"] #[name = "Ice"] Neon,
+    #[id = "lava"] #[name = "Magenta"] Lava,
+    #[id = "forest"] #[name = "Cyan"] Forest,
 }
 impl Theme {
     /// Accent/playhead/background colours followed by the UI surface/text/border tokens.
+    /// Four phosphor stocks for one field instrument: cyan is the default; amber, ice and
+    /// magenta change the ground and the phosphor, never the control order. Text and muted text
+    /// must stay readable on every surface; `every_theme_keeps_composed_text_pairs_readable`
+    /// guards the pairs the UI actually draws.
     pub(crate) fn colors(self) -> [[u8; 3]; 15] {
         match self {
             Self::Sketchbook => [
-                [0x75,0x56,0x00],[0x3f,0x65,0x91],[0x94,0x48,0x3e],[0xa9,0x32,0x26],
-                [0xf3,0xee,0xe2],[0xee,0xe7,0xd8],[0xe8,0xdf,0xcd],
-                [0xfa,0xf5,0xe9],[0xe5,0xdc,0xc9],[0xd7,0xcc,0xb5],
-                [0x2f,0x2b,0x25],[0x65,0x5c,0x4d],[0xc7,0xbc,0xa8],
-                [0xde,0xd5,0xc3],[0xfd,0xf9,0xf0],
+                [0xff,0xb4,0x4f],[0x7c,0xa8,0xff],[0xff,0xd6,0x8a],[0xff,0x5a,0x3a],
+                [0x10,0x0b,0x07],[0x14,0x0d,0x08],[0x1a,0x12,0x0b],
+                [0x14,0x0d,0x08],[0x1a,0x12,0x0b],[0x2a,0x1c,0x10],
+                [0xf3,0xe2,0xc7],[0xb0,0x9a,0x80],[0x3a,0x2a,0x18],
+                [0x0d,0x09,0x06],[0x10,0x0b,0x07],
             ],
             Self::Neon => [
-                [0x22,0xd3,0xee],[0xa3,0xe6,0x35],[0xf4,0x72,0xb6],[0xff,0xff,0xff],
-                [0x0b,0x10,0x20],[0x11,0x11,0x27],[0x16,0x0f,0x24],
-                [0x11,0x15,0x2a],[0x1c,0x22,0x40],[0x2b,0x31,0x58],
-                [0xe5,0xe7,0xeb],[0x9a,0xa3,0xb5],[0x34,0x3a,0x5c],
-                [0x1a,0x20,0x38],[0x0b,0x0f,0x14],
+                [0x0b,0x6b,0x63],[0x1d,0x43,0xd8],[0x8a,0x5e,0x00],[0xcf,0x3b,0x2d],
+                [0xe8,0xf4,0xf2],[0xee,0xf8,0xf6],[0xdf,0xee,0xeb],
+                [0xee,0xf8,0xf6],[0xdf,0xee,0xeb],[0xcf,0xe3,0xdf],
+                [0x07,0x10,0x12],[0x4c,0x5c,0x59],[0xb7,0xc9,0xc6],
+                [0xdb,0xe9,0xe6],[0xe8,0xf4,0xf2],
             ],
             Self::Lava => [
-                [0xfd,0xe0,0x47],[0xf9,0x73,0x16],[0xef,0x44,0x44],[0x38,0xbd,0xf8],
-                [0x1b,0x10,0x10],[0x20,0x11,0x13],[0x18,0x0e,0x13],
-                [0x22,0x14,0x16],[0x33,0x20,0x24],[0x4a,0x2c,0x2f],
-                [0xf3,0xe8,0xe0],[0xb0,0x9a,0x94],[0x4a,0x31,0x34],
-                [0x2a,0x1a,0x1c],[0x1a,0x0d,0x0d],
+                [0xff,0x6b,0xd6],[0x7c,0xa8,0xff],[0xff,0xc4,0x5c],[0xff,0x5a,0x6e],
+                [0x0d,0x07,0x10],[0x12,0x0a,0x16],[0x1a,0x0e,0x20],
+                [0x12,0x0a,0x16],[0x1a,0x0e,0x20],[0x2a,0x17,0x33],
+                [0xf2,0xe6,0xf5],[0xb7,0x9a,0xc2],[0x3a,0x24,0x42],
+                [0x09,0x05,0x0b],[0x0d,0x07,0x10],
             ],
             Self::Forest => [
-                [0xbe,0xf2,0x64],[0x22,0xc5,0x5e],[0x0d,0x94,0x88],[0xfb,0x92,0x3c],
-                [0x0d,0x17,0x12],[0x11,0x1b,0x15],[0x0e,0x1b,0x19],
-                [0x10,0x1e,0x17],[0x1b,0x2c,0x23],[0x2b,0x40,0x33],
-                [0xe3,0xec,0xe5],[0x93,0xa8,0x9b],[0x35,0x4b,0x3e],
-                [0x16,0x26,0x1d],[0x0b,0x0f,0x14],
+                [0x6f,0xf7,0xd4],[0x5a,0xa8,0xff],[0xff,0xc4,0x5c],[0xff,0x5d,0x45],
+                [0x07,0x10,0x12],[0x08,0x14,0x16],[0x0a,0x1a,0x1c],
+                [0x08,0x14,0x16],[0x0b,0x17,0x19],[0x13,0x27,0x2a],
+                [0xd7,0xf4,0xec],[0x7f,0x9a,0x9b],[0x17,0x30,0x34],
+                [0x06,0x10,0x0f],[0x07,0x10,0x12],
             ],
         }
     }
@@ -868,8 +873,8 @@ pub struct Shared {
     pub key_queue: Mutex<Vec<(keys::EditKey, bool)>>,
     /// Last step touched by the editor's per-step overlay, or -1 when no edit is selected.
     pub edit_step: AtomicI32,
-    /// Epoch milliseconds at which the history view was frozen by LIVE/pan; 0 while following.
-    pub history_hold_ms: AtomicU64,
+    /// Last pitch row touched by the loop editor, or -1 when no note is selected.
+    pub edit_note: AtomicI32,
     /// Right-to-left MIDI history ring: packed events, written by `process` only.
     pub ring: [AtomicU64; HISTORY_LEN],
     pub widx: AtomicUsize,
@@ -892,7 +897,7 @@ impl Default for Shared {
             track_rev: AtomicU32::new(0),
             text_focus: AtomicBool::new(false),
             edit_step: AtomicI32::new(-1),
-            history_hold_ms: AtomicU64::new(0),
+            edit_note: AtomicI32::new(-1),
             key_queue: Mutex::new(Vec::new()),
             ring: std::array::from_fn(|_| AtomicU64::new(0)),
             widx: AtomicUsize::new(0),
@@ -1620,9 +1625,9 @@ mod tests {
     }
 
     #[test]
-    fn forest_is_the_default_theme() {
+    fn cyan_is_the_default_theme() {
         assert_eq!(MelodyParams::default().theme.value(), Theme::Forest);
-        assert_eq!(contact::VERSION, "1.0.3");
+        assert_eq!(contact::VERSION, "1.0.4");
     }
 
     #[test]
@@ -2198,34 +2203,29 @@ mod tests {
         const TEXT: usize = 10;
         const MUTED: usize = 11;
         const ON_ACCENT: usize = 14;
-        let pairs: [(usize, usize, f32, &str); 12] = [
+        let pairs: [(usize, usize, f32, &str); 14] = [
             (TEXT, 7, 4.5, "text on surface"),
             (TEXT, 8, 4.5, "text on control"),
             (MUTED, 7, 4.5, "muted text on surface"),
             (MUTED, 8, 4.5, "muted text on control"),
-            (0, 7, 4.5, "accent heading on surface"),
-            (0, 8, 4.5, "accent heading on control"),
-            (ON_ACCENT, 0, 4.5, "label on the first accent"),
-            (ON_ACCENT, 1, 4.5, "label on the second accent"),
-            (ON_ACCENT, 2, 4.5, "label on the third accent"),
-            (ON_ACCENT, 3, 4.5, "label on the highlight accent"),
+            (0, 7, 4.5, "ink heading on surface"),
+            (0, 8, 4.5, "ink heading on control"),
+            (ON_ACCENT, 0, 4.5, "label on the ink fill"),
             // The focus ring is a non-text indicator, so 3:1 applies.
             (3, 7, 3.0, "focus ring on surface"),
             (3, 8, 3.0, "focus ring on control"),
+            // The roll's notes, ghost and generated overlay are graphics: 3:1.
+            (0, 13, 3.0, "note ink on the roll ground"),
+            (1, 13, 3.0, "slide blue on the roll ground"),
+            (2, 13, 3.0, "loop ochre on the roll ground"),
+            (TEXT, 4, 4.5, "text on the window background"),
+            (MUTED, 4, 4.5, "muted text on the window background"),
         ];
         for theme in [Theme::Sketchbook, Theme::Neon, Theme::Lava, Theme::Forest] {
             let palette = theme.colors();
             for (fg, bg, minimum, what) in pairs {
                 let ratio = contrast_ratio(palette[fg], palette[bg]);
                 assert!(ratio >= minimum, "{theme:?}: {what} is {ratio:.2}:1");
-            }
-            // The window background is a gradient, so check the worst of its three stops.
-            for (fg, what) in [(MUTED, "muted text on the window background"),
-                               (2, "third accent as a status colour")] {
-                let ratio = (4..=6)
-                    .map(|bg| contrast_ratio(palette[fg], palette[bg]))
-                    .fold(f32::INFINITY, f32::min);
-                assert!(ratio >= 4.5, "{theme:?}: {what} is {ratio:.2}:1");
             }
         }
     }

@@ -65,7 +65,7 @@ index 14 because the melody modes build the non-acid half of that split.
 | 29 | Life-like CA | Cellular | nrum seq Life mode, adapted to one melodic line | 16×8 torus grid with live cells; `pulses` = warm-up generations, `ca_rule` selects Life/HighLife/Seeds/Day & Night/Dense, `symmetry` selects the seed shape. Each step reads one column; live rows become a scale-degree slot and population drives accent |
 
 Everything else in nelody seq's UI is either the nrum seq design untouched (header, generate/
-randomize buttons, clock row, settings slide-in, credits, scope chips, 860×697 fixed window)
+randomize buttons, clock row, settings slide-in, credits, scope chips, 860×840 fixed window)
 or the melody-specific replacements of the two drum-only slots:
 
 | nrum seq slot | nelody seq replacement |

@@ -3,21 +3,23 @@ import { FocusRing, HoverTip, ModDrag, ModHover, ModRegistry, ModView, ModTarget
 export { FocusRing, HoverTip, ModDrag, ModHover, ModRegistry, ModView, ModTargetView, ModRow, ModeRow, Opt } from "shared.slint";
 // nelody seq: algorithm-first MIDI melody sequencer. Rust pushes deterministic pattern and view data.
 export global Theme {
-    in-out property <color> c1: #bef264;
-    in-out property <color> c2: #22c55e;
-    in-out property <color> c3: #0d9488;
-    in-out property <color> hi: #fb923c;
-    in-out property <color> bg1: #0d1712;
-    in-out property <color> bg2: #111b15;
-    in-out property <color> bg3: #0e1b19;
-    in-out property <color> surface: #101e17;
-    in-out property <color> control: #1b2c23;
-    in-out property <color> control-hover: #2b4033;
-    in-out property <color> text: #e3ece5;
-    in-out property <color> text-muted: #93a89b;
-    in-out property <color> border: #354b3e;
-    in-out property <color> cell-off: #16261d;
-    in-out property <color> on-accent: #0b0f14;
+    // Phase Field phosphor defaults: Cyan is nelody's fresh stock and the counterpart to the
+    // amber default in nrum. The host pushes the stored palette on the first update tick.
+    in-out property <color> c1: #6ff7d4;
+    in-out property <color> c2: #5aa8ff;
+    in-out property <color> c3: #ffc45c;
+    in-out property <color> hi: #ff5d45;
+    in-out property <color> bg1: #071012;
+    in-out property <color> bg2: #081416;
+    in-out property <color> bg3: #0a1a1c;
+    in-out property <color> surface: #081416;
+    in-out property <color> control: #0b1719;
+    in-out property <color> control-hover: #13272a;
+    in-out property <color> text: #d7f4ec;
+    in-out property <color> text-muted: #7f9a9b;
+    in-out property <color> border: #173034;
+    in-out property <color> cell-off: #06100f;
+    in-out property <color> on-accent: #071012;
 }
 
 // Typographic roles. Sizes name a job, not a number, so the same role stays identical on every
@@ -27,15 +29,28 @@ export global Theme {
 // Windows and silently falls back to the UI sans everywhere else.
 export global Type {
     // Wordmark only.
-    out property <length> display: 24px;
-    // Panel headings and the active generator name.
+    out property <length> display: 12px;
+    // The active generator name on the field banner.
+    // The one poster-size reading on the banner.
+    out property <length> poster: 34px;
+    // Secondary banner labels.
+    out property <length> mode: 13px;
+    // Panel headings inside drawers and the settings sheet.
     out property <length> title: 14px;
     // Runs of prose: generator description, empty states, settings explanations.
-    out property <length> body: 12px;
+    out property <length> body: 11px;
+    // Generator description and the live formula beside it.
+    out property <length> help: 14px;
+    out property <length> math: 12px;
+    // Parameter fader: the label sits above the value line.
+    out property <length> slider-label: 11px;
+    out property <length> slider-value: 13px;
     // Values, option labels, matrix rows, compact support copy and the primary actions.
     out property <length> value: 11px;
     // Controls, chips, status text and column headers.
     out property <length> caption: 10px;
+    // Engraved control labels, section labels and readout captions.
+    out property <length> label: 9px;
     // Metadata that has to fit a tighter box than a caption: axis labels, four-digit badges.
     out property <length> dense: 9px;
     // Glyph sizes are optical, not text roles: a symbol needs its own cap height beside words.
@@ -65,11 +80,11 @@ component Selector inherits Rectangle {
     HorizontalLayout {
         spacing: 4px;
         for i in root.options.length: Rectangle {
-            border-radius: 1px;
+            horizontal-stretch: 1; border-radius: 0px;
             background: ta.has-hover ? Theme.control-hover : Theme.control;
             if i == root.current: Rectangle {
-                border-radius: 4px;
-                background: @linear-gradient(90deg, Theme.c1 0%, Theme.c2 52%, Theme.c3 100%);
+                border-radius: 0px;
+                background: Theme.text;
             }
             Text {
                 width: parent.width; height: parent.height;
@@ -85,7 +100,7 @@ component Selector inherits Rectangle {
                 // Enum parameters (rate, waveform, theme) can be stepped with the wheel too.
                 scroll-event(e) => {
                     if (e.delta-y != 0px) {
-                        root.selected((root.current + (e.delta-y > 0px ? 1 : -1)) < 0 ? 0 : ((root.current + (e.delta-y > 0px ? 1 : -1)) >= root.options.length ? root.options.length - 1 : root.current + (e.delta-y > 0px ? 1 : -1)));
+                        root.selected((root.current + (e.delta-y > 0px ? -1 : 1)) < 0 ? 0 : ((root.current + (e.delta-y > 0px ? -1 : 1)) >= root.options.length ? root.options.length - 1 : root.current + (e.delta-y > 0px ? -1 : 1)));
                         accept
                     } else {
                         reject
@@ -101,7 +116,7 @@ component WavePicker inherits Rectangle {
     in property <[string]> paths;
     in property <[string]> names;
     in property <int> current;
-    in property <string> hint: "Select this waveform";
+    in property <string> hint: "Choose a waveform; scroll to step through shapes";
     // Live LFO phase dot. Off by default so the oscillator picker stays static.
     in property <float> anim-phase: 0;
     in property <float> dot-y: 20;
@@ -109,7 +124,7 @@ component WavePicker inherits Rectangle {
     in property <bool> running: false;
     callback selected(int);
     callback opened(length, length);
-    height: 28px; border-radius: 4px;
+    height: 28px; border-radius: 0px;
     background: ta.has-hover ? Theme.control-hover : Theme.control;
     border-width: 1px; border-color: Theme.border;
     Text { x: 8px; width: Math.max(parent.width - 96px, 0px); height: parent.height; text: root.current < root.names.length ? root.names[root.current] : ""; color: Theme.text; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
@@ -123,7 +138,7 @@ component WavePicker inherits Rectangle {
     if root.show-dot: Rectangle {
         x: Math.max(parent.width - 76px, 6px) + (2.0 + root.anim-phase * 96.0) / 100.0 * Math.min(50px, parent.width - 28px) - 2px;
         y: 4px + (root.dot-y / 40.0) * (parent.height - 8px) - 2px;
-        width: 4px; height: 4px; border-radius: 2px;
+        width: 4px; height: 4px; border-radius: 0px;
         background: Theme.hi;
         opacity: root.running ? 0.9 : 0.25;
     }
@@ -139,7 +154,7 @@ component WavePicker inherits Rectangle {
         clicked => { root.opened(root.absolute-position.x, root.absolute-position.y + root.height); }
         scroll-event(e) => {
             if (e.delta-y != 0px) {
-                root.selected(Math.max(0, Math.min(root.current + (e.delta-y > 0px ? 1 : -1), root.paths.length - 1)));
+                root.selected(Math.max(0, Math.min(root.current + (e.delta-y > 0px ? -1 : 1), root.paths.length - 1)));
                 accept
             } else {
                 reject
@@ -152,11 +167,12 @@ component WavePicker inherits Rectangle {
 component ScopeChip inherits Rectangle {
     in property <string> label;
     in property <bool> active;
-    in property <string> hint: "Toggle this RANDOMIZE group";
+    in property <string> hint: "Include " + root.label + " in RANDOMIZE";
     callback toggled();
-    height: 24px; border-radius: 4px;
+    height: 24px; border-radius: 0px;
     background: root.active ? Theme.c1 : (ta.has-hover ? Theme.control-hover : Theme.control);
-    Text { text: root.label; color: root.active ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    border-width: 1px; border-color: root.active ? Theme.c1 : Theme.border;
+    Text { text: root.label; color: root.active ? Theme.on-accent : Theme.text; font-size: Type.label; letter-spacing: 0.8px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
     ta := TipTouch { hint: root.hint; clicked => { root.toggled(); } }
 }
 
@@ -170,11 +186,13 @@ component TuningChip inherits Rectangle {
     // The scale chip opens a panel, so a wheel there must not toggle it once per notch.
     in property <bool> wheel-cycles: true;
     in property <length> text-size: Type.caption;
-    in property <string> hint: "Click to change this value";
+    in property <string> hint: "Click or scroll to change " + root.label;
     callback cycled();
-    height: 28px; border-radius: 4px;
-    background: root.active ? @linear-gradient(90deg, Theme.c1 0%, Theme.c2 100%) : (ta.has-hover ? Theme.control-hover : Theme.control);
-    Text { x: 6px; width: parent.width - 12px; height: parent.height; text: root.label == "" ? root.value : "\{root.label}  \{root.value}"; color: root.active ? Theme.on-accent : Theme.text; font-size: root.text-size; horizontal-alignment: root.centered ? center : left; vertical-alignment: center; overflow: elide; }
+    height: 29px; border-radius: 0px;
+    background: root.active ? Theme.c1 : (ta.has-hover ? Theme.control-hover : Theme.control);
+    border-width: 1px; border-color: root.active ? Theme.c1 : Theme.border;
+    Text { x: 6px; y: 1px; width: parent.width - 12px; height: 13px; visible: root.label != ""; text: root.label; color: root.active ? Theme.on-accent : Theme.text-muted; font-size: 9px; letter-spacing: 0.8px; horizontal-alignment: root.centered ? center : left; vertical-alignment: center; overflow: elide; }
+    Text { x: 6px; y: root.label != "" ? 14px : 0px; width: parent.width - 12px; height: root.label != "" ? 14px : parent.height; text: root.value; color: root.active ? Theme.on-accent : Theme.text; font-size: root.text-size; horizontal-alignment: root.centered ? center : left; vertical-alignment: center; overflow: elide; }
     ta := TipTouch {
         hint: root.hint;
         clicked => { root.cycled(); }
@@ -190,7 +208,7 @@ component OptSlider inherits Rectangle {
     in property <int> index: -1;
     // Non-negative values are registered as modulation drop targets.
     in property <int> mod-target: -1;
-    in property <string> hint: "Drag or scroll to adjust";
+    in property <string> hint: "Drag or scroll to set " + root.opt.label + " · double-click to type";
     callback changed(float);
     property <bool> mod-registered: false;
     property <ModTargetView> modview: ModView.view(root.mod-target);
@@ -211,8 +229,8 @@ component OptSlider inherits Rectangle {
             ModRegistry.register(root.mod-target, root.visible, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
         }
     }
-    height: 25px;
-    border-radius: 4px; background: Theme.control; clip: true;
+    height: 27px;
+    border-radius: 0px; background: transparent;
     property <bool> editing: root.index >= 0 && OptEdit.index == root.index;
     property <bool> focus-pending: false;
     // Backend-independent double-click detection. Some host backends do not deliver a usable
@@ -240,37 +258,38 @@ component OptSlider inherits Rectangle {
         OptEdit.index = -1;
     }
 
+    // Phase Field fader: a 4px measured rail with one square phosphor handle.
+    property <float> value01: Math.clamp((root.opt.value - root.opt.min) / Math.max(root.opt.max - root.opt.min, 0.0001), 0, 1);
+    Rectangle { x: 0px; y: 19px; width: parent.width; height: 4px; background: Theme.border; }
+    Rectangle { x: 0px; y: 19px; width: parent.width * root.value01; height: 4px; background: Theme.c1; }
     Rectangle {
-        x: 0px; y: 0px; height: parent.height;
-        width: parent.width * Math.clamp((root.opt.value - root.opt.min) / (root.opt.max - root.opt.min), 0, 1);
-        background: @linear-gradient(90deg, Theme.c1 0%, Theme.c2 52%, Theme.c3 100%);
-        opacity: 0.3;
+        x: Math.max(0px, Math.min(parent.width - 10px, parent.width * root.value01 - 5px));
+        y: 16px; width: 10px; height: 10px;
+        background: Theme.c1; border-width: 2px; border-color: Theme.bg1;
     }
     // Second, thinner bar: base → current modulated value, with a band for the linked LFO depth.
     if root.modview.linked: Rectangle {
         x: parent.width * root.mod-band-low;
-        y: parent.height - 5px;
+        y: 18px;
         width: parent.width * Math.max(0, root.mod-band-high - root.mod-band-low);
         height: 4px;
         background: Theme.c3;
-        opacity: 0.20;
+        opacity: 0.25;
     }
-
     if root.modview.linked: Rectangle {
         x: parent.width * Math.min(root.mod-base01, root.mod-value01);
-        y: parent.height - 4px;
+        y: 19px;
         width: parent.width * Math.abs(root.mod-value01 - root.mod-base01);
-        height: 3px;
+        height: 2px;
         background: Theme.c3;
         opacity: 0.95;
     }
     if root.modview.linked: Rectangle {
         x: Math.max(0px, Math.min(parent.width - 2px, parent.width * root.mod-value01 - 1px));
-        y: parent.height - 5px; width: 2px; height: 5px;
+        y: 16px; width: 2px; height: 10px;
         background: Theme.hi;
     }
-    Text { x: 8px; width: parent.width - 16px; height: parent.height; text: root.opt.label; color: Theme.text; font-size: Type.value; vertical-alignment: center; }
-    Text { x: 8px; width: parent.width - 16px; height: parent.height; text: root.opt.text; color: Theme.text; font-size: Type.value; horizontal-alignment: right; vertical-alignment: center; }
+    if root.editing: Rectangle { x: 0px; y: 25px; width: parent.width; height: 1px; background: Theme.c1; }
     ta := TouchArea {
         pointer-event(e) => {
             if (root.hint != "") {
@@ -311,7 +330,7 @@ component OptSlider inherits Rectangle {
         }
         scroll-event(e) => {
             if (!root.editing && e.delta-y != 0px) {
-                root.changed(Math.clamp(root.opt.min + Math.round((root.opt.value - root.opt.min) / root.opt.step + (e.delta-y > 0px ? 1 : -1)) * root.opt.step, root.opt.min, root.opt.max));
+                root.changed(Math.clamp(root.opt.min + Math.round((root.opt.value - root.opt.min) / root.opt.step + (e.delta-y > 0px ? -1 : 1)) * root.opt.step, root.opt.min, root.opt.max));
                 accept
             } else {
                 reject
@@ -333,7 +352,7 @@ component OptSlider inherits Rectangle {
     editor := Rectangle {
         visible: root.editing;
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: 3px; background: Theme.surface; border-width: 1px; border-color: Theme.c2;
+        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.hi;
         entry := TextInput {
             x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
             text: OptEdit.draft;
@@ -367,7 +386,7 @@ component OptSlider inherits Rectangle {
     }
     if root.mod-hover: Rectangle {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
-        border-radius: 4px; border-width: 2px; border-color: Theme.c2;
+        border-radius: 0px; border-width: 2px; border-color: Theme.hi;
         background: transparent;
     }
     // Timer-driven registration avoids Slint 1.16 property recursion in the position handler.
@@ -426,7 +445,7 @@ component OptSlider inherits Rectangle {
         Rectangle {
             visible: key-scope.has-focus;
             width: parent.width; height: parent.height;
-            border-width: 1px; border-color: Theme.hi; border-radius: 3px;
+            border-width: 1px; border-color: Theme.hi; border-radius: 0px;
             background: transparent;
         }
         changed has-focus => {
@@ -439,18 +458,41 @@ component OptSlider inherits Rectangle {
             }
         }
     }
+    Text { x: 0px; y: 2px; width: parent.width - 62px; height: 14px; text: root.opt.label; color: Theme.text-muted; font-size: Type.slider-label; letter-spacing: 0.8px; vertical-alignment: center; }
+    Text { x: parent.width - 60px; y: 2px; width: 60px; height: 14px; text: root.opt.text; color: Theme.text; font-size: Type.slider-value; horizontal-alignment: right; vertical-alignment: center; }
+}
+// Icon key in the function strip: the same 24px square used by the nrum toolbar.
+component ToolKey inherits Rectangle {
+    in property <string> path;
+    in property <string> hint;
+    in property <bool> active: false;
+    in property <length> key-width: 24px;
+    callback clicked;
+    width: root.key-width; height: 24px;
+    background: root.active ? Theme.c1 : (touch.has-hover ? Theme.control-hover : Theme.control);
+    Path {
+        x: (parent.width - 12px) / 2; y: 6px; width: 12px; height: 12px;
+        viewbox-width: 12; viewbox-height: 12;
+        commands: root.path;
+        fill: transparent; stroke: root.active ? Theme.on-accent : Theme.text; stroke-width: 1.2px;
+    }
+    touch := TipTouch { width: parent.width; height: parent.height; hint: root.hint; clicked => { root.clicked(); } }
 }
 // Click-to-edit numeric field. The TextInput exists only while editing, so the display always
 // follows the host parameter rather than a stale binding.
 component NumBox inherits Rectangle {
     in property <string> label;
+    // Optional display text (note names, "±2") while the value stays numeric.
+    in property <string> display: "";
     in property <float> value: 0;
     in property <float> minimum: 0;
     in property <float> maximum: 100;
     in property <float> step: 1;
     in property <int> decimals: 0;
     in property <int> mod-target: -1;
-    in property <string> hint: "Click to type, or use the arrows";
+    in property <string> hint: "Click to type " + root.label + "; the wheel and arrows nudge";
+    // Compact fields drop the +/- pair and spend the width on the label and the value.
+    in property <bool> compact: false;
     callback changed(float);
     property <bool> mod-registered: false;
     property <ModTargetView> modview: ModView.view(root.mod-target);
@@ -471,8 +513,8 @@ component NumBox inherits Rectangle {
     }
 
     height: 26px;
-    border-radius: 4px;
-    background: Theme.control; border-width: 1px; border-color: Theme.border;
+    border-radius: 0px;
+    background: transparent; border-width: 1px; border-color: Theme.border;
     horizontal-stretch: 1;
     // True while the numeric editor is open, so Rust can keep host shortcuts out of typing.
     out property <bool> editing: root.edit-open;
@@ -509,16 +551,16 @@ component NumBox inherits Rectangle {
     }
 
     Text {
-        x: 6px; width: parent.width - 12px;
+        x: 6px; y: 1px; width: parent.width - 12px; height: 13px;
         text: root.label;
-        color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide;
+        color: Theme.text-muted; font-size: 9px; letter-spacing: 0.8px; vertical-alignment: center; overflow: elide;
     }
     Text {
         visible: !root.edit-open;
-        x: 6px; width: parent.width - 54px; height: parent.height;
-        text: root.format-value(root.value);
+        x: 6px; y: 14px; width: parent.width - (root.compact ? 12px : 54px); height: parent.height - 15px;
+        text: root.display != "" ? root.display : root.format-value(root.value);
         color: Theme.text; font-size: Type.value;
-        horizontal-alignment: right; vertical-alignment: center;
+        horizontal-alignment: left; vertical-alignment: center;
     }
     if root.modview.linked: Rectangle {
         x: 1px + (parent.width - 35px) * root.mod-band-low;
@@ -536,20 +578,22 @@ component NumBox inherits Rectangle {
         background: Theme.c3;
     }
     down := Rectangle {
+        visible: !root.compact;
         x: parent.width - 48px; y: 1px; width: 24px; height: parent.height - 2px;
-        border-radius: 3px; background: down-touch.has-hover ? Theme.control-hover : Theme.control;
+        border-radius: 0px; background: down-touch.has-hover ? Theme.control-hover : Theme.control;
         Text { text: "-"; color: Theme.text; font-size: Type.glyph-small; horizontal-alignment: center; vertical-alignment: center; }
-        down-touch := TipTouch { hint: "Decrease this value"; clicked => { root.nudge(-1); } }
+        down-touch := TipTouch { hint: "Decrease " + root.label; clicked => { root.nudge(-1); } }
     }
     up := Rectangle {
+        visible: !root.compact;
         x: parent.width - 24px; y: 1px; width: 24px; height: parent.height - 2px;
-        border-radius: 3px; background: up-touch.has-hover ? Theme.control-hover : Theme.control;
+        border-radius: 0px; background: up-touch.has-hover ? Theme.control-hover : Theme.control;
         Text { text: "+"; color: Theme.text; font-size: Type.glyph-small; horizontal-alignment: center; vertical-alignment: center; }
-        up-touch := TipTouch { hint: "Increase this value"; clicked => { root.nudge(1); } }
+        up-touch := TipTouch { hint: "Increase " + root.label; clicked => { root.nudge(1); } }
     }
     // Click the value to type; wheel outside the buttons to nudge. +/- stay clickable.
     tap := TouchArea {
-        x: 0px; y: 0px; width: parent.width - 48px; height: parent.height;
+        x: 0px; y: 0px; width: parent.width - (root.compact ? 0px : 48px); height: parent.height;
         clicked => { if (!root.edit-open) { root.begin-edit(); } }
         moved => {
             if (root.hint != "") {
@@ -573,7 +617,7 @@ component NumBox inherits Rectangle {
         }
         scroll-event(e) => {
             if (!root.edit-open && e.delta-y != 0px) {
-                root.nudge(e.delta-y > 0px ? 1 : -1);
+                root.nudge(e.delta-y > 0px ? -1 : 1);
                 return accept;
             }
             return reject;
@@ -581,8 +625,8 @@ component NumBox inherits Rectangle {
     }
     editor := Rectangle {
         visible: root.edit-open;
-        x: 1px; y: 1px; width: parent.width - 49px; height: parent.height - 2px;
-        border-radius: 3px; background: Theme.surface; border-width: 1px; border-color: Theme.c2;
+        x: 1px; y: 1px; width: parent.width - (root.compact ? 2px : 49px); height: parent.height - 2px;
+        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.hi;
         entry := TextInput {
             x: 5px; y: 0px; width: parent.width - 10px; height: parent.height;
             text: root.draft;
@@ -618,7 +662,7 @@ component NumBox inherits Rectangle {
     }
     if root.mod-hover: Rectangle {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
-        border-radius: 4px; border-width: 2px; border-color: Theme.c2;
+        border-radius: 0px; border-width: 2px; border-color: Theme.hi;
         background: transparent;
     }
     // Timer-driven registration avoids a Slint 1.16 property-recursion panic.
@@ -651,7 +695,7 @@ component NumBox inherits Rectangle {
         x: 0px; y: 0px; width: parent.width - 48px; height: parent.height;
         accessible-role: spinbox;
         accessible-label: root.label;
-        accessible-value: root.format-value(root.value);
+        accessible-value: root.display != "" ? root.display : root.format-value(root.value);
         accessible-value-minimum: root.minimum;
         accessible-value-maximum: root.maximum;
         accessible-value-step: root.step;
@@ -669,7 +713,7 @@ component NumBox inherits Rectangle {
         Rectangle {
             visible: num-scope.has-focus;
             width: parent.width; height: parent.height;
-            border-width: 1px; border-color: Theme.hi; border-radius: 3px;
+            border-width: 1px; border-color: Theme.hi; border-radius: 0px;
             background: transparent;
         }
         changed has-focus => {
@@ -694,7 +738,7 @@ component RateField inherits Rectangle {
     callback menu-requested();
     out property <bool> editing: root.edit-open;
     height: 25px;
-    border-radius: 4px; background: Theme.control; border-width: 1px; border-color: Theme.border;
+    border-radius: 0px; background: Theme.control; border-width: 1px; border-color: Theme.border;
     horizontal-stretch: 1;
     property <bool> edit-open: false;
     property <bool> focus-pending: false;
@@ -739,7 +783,7 @@ component RateField inherits Rectangle {
         }
         scroll-event(e) => {
             if (!root.edit-open && e.delta-y != 0px) {
-                root.stepped(e.delta-y > 0px ? 1 : -1);
+                root.stepped(e.delta-y > 0px ? -1 : 1);
                 accept
             } else {
                 reject
@@ -774,7 +818,7 @@ component RateField inherits Rectangle {
     editor := Rectangle {
         visible: root.edit-open;
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: 3px; background: Theme.surface; border-width: 1px; border-color: Theme.c2;
+        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.hi;
         entry := TextInput {
             x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
             text: root.draft;
@@ -829,26 +873,30 @@ component ModeDropdown inherits Rectangle {
             for r in root.rows: Rectangle {
                 width: 444px;
                 height: r.header ? 18px : 24px;
-                border-radius: 3px;
+                border-radius: 0px;
                 background: transparent;
+                if r.header: Rectangle {
+                    x: 6px; y: 5px; width: 3px; height: 9px;
+                    background: Theme.c1;
+                }
                 if r.header: Text {
-                    x: 6px; width: parent.width - 12px; height: parent.height;
-                    text: r.group; color: Theme.text-muted; font-size: Type.caption; font-weight: 700;
+                    x: 16px; width: parent.width - 22px; height: parent.height;
+                    text: r.group; color: Theme.text-muted; font-size: Type.label; letter-spacing: 1.2px;
                     vertical-alignment: center; overflow: elide;
                 }
                 if !r.header: HorizontalLayout {
                     spacing: 6px;
                     Rectangle {
-                        horizontal-stretch: 1; height: parent.height; border-radius: 3px;
-                        background: r.left == root.current ? @linear-gradient(90deg, Theme.c1 0%, Theme.c2 52%, Theme.c3 100%) : (left-touch.has-hover ? Theme.control-hover : Theme.control);
+                        horizontal-stretch: 1; height: parent.height; border-radius: 0px;
+                        background: r.left == root.current ? Theme.c1 : (left-touch.has-hover ? Theme.control-hover : Theme.control);
                         Text { x: 6px; width: parent.width - 12px; height: parent.height; text: root.names[r.left]; color: r.left == root.current ? Theme.on-accent : Theme.text; font-size: Type.value; vertical-alignment: center; overflow: elide; }
-                        left-touch := TipTouch { hint: "Select this mode"; clicked => { root.selected(r.left); } }
+                        left-touch := TipTouch { hint: "Select " + root.names[r.left]; clicked => { root.selected(r.left); } }
                     }
                     if r.has-right: Rectangle {
-                        horizontal-stretch: 1; height: parent.height; border-radius: 3px;
-                        background: r.right == root.current ? @linear-gradient(90deg, Theme.c1 0%, Theme.c2 52%, Theme.c3 100%) : (right-touch.has-hover ? Theme.control-hover : Theme.control);
+                        horizontal-stretch: 1; height: parent.height; border-radius: 0px;
+                        background: r.right == root.current ? Theme.c1 : (right-touch.has-hover ? Theme.control-hover : Theme.control);
                         Text { x: 6px; width: parent.width - 12px; height: parent.height; text: root.names[r.right]; color: r.right == root.current ? Theme.on-accent : Theme.text; font-size: Type.value; vertical-alignment: center; overflow: elide; }
-                        right-touch := TipTouch { hint: "Select this mode"; clicked => { root.selected(r.right); } }
+                        right-touch := TipTouch { hint: "Select " + root.names[r.right]; clicked => { root.selected(r.right); } }
                     }
                     if !r.has-right: Rectangle { horizontal-stretch: 1; }
                 }
@@ -874,10 +922,10 @@ component DropdownList inherits Rectangle {
             spacing: 3px; padding: 8px; alignment: start;
             height: 13px + root.options.length * 29px;
             for i in root.options.length: Rectangle {
-                height: 26px; border-radius: 3px;
-                background: i == root.current ? @linear-gradient(90deg, Theme.c1 0%, Theme.c2 52%, Theme.c3 100%) : (item-touch.has-hover ? Theme.control-hover : Theme.control);
+                height: 26px; border-radius: 0px;
+                background: i == root.current ? Theme.c1 : (item-touch.has-hover ? Theme.control-hover : Theme.control);
                 Text { x: 8px; width: parent.width - 16px; height: parent.height; text: root.options[i]; color: i == root.current ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: root.centered ? center : left; vertical-alignment: center; overflow: elide; }
-                item-touch := TipTouch { hint: "Select this value"; clicked => { root.selected(i); } }
+                item-touch := TipTouch { hint: "Select " + root.options[i]; clicked => { root.selected(i); } }
             }
         }
     }
@@ -900,54 +948,161 @@ component ModePanel inherits Rectangle {
     in property <int> xray-step: -1;
     in property <bool> xray-active: false;
     callback probe-at(length, length);
-    // view.rs builds every panel in a 210-unit space; paths scale through the viewbox and node
-    // rectangles are scaled by hand so dots and labels grow with the box.
-    property <float> px-per-unit: 1.4285714;   // 300px square drawing / 210-unit geometry
-    property <length> draw-offset-x: 30px;      // letterbox the square drawing in the wider card
-    width: 360px; height: 300px;
-    background: transparent; border-radius: 6px; clip: true;
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.edges; fill: transparent; stroke: Theme.border; stroke-width: 1px; }
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.fills; fill: Theme.c2.with-alpha(0.35); }
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.solid; fill: Theme.c1.with-alpha(0.85); }
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.slid; fill: Theme.c3.with-alpha(0.85); }
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.jumped; fill: Theme.hi.with-alpha(0.85); }
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.lines; fill: transparent; stroke: Theme.c3; stroke-width: 1.4px; }
-    Path { x: root.draw-offset-x; y: 0px; width: 300px; height: 300px; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.hand; fill: transparent; stroke: Theme.hi; stroke-width: 2px; }
+    callback focus-window();
+    // view.rs builds every panel in a 210-unit space. The square drawing is centred in the
+    // available field, with a small inset so it never touches the field edges.
+    in property <length> field-height: 320px;
+    in property <length> inset: 12px;
+    property <length> side: Math.max(0px, Math.min(root.width - root.inset * 2, root.height - root.inset * 2));
+    property <float> px-per-unit: (root.side / 1px) / 210.0;
+    property <length> draw-offset-x: (root.width - root.side) / 2;
+    property <length> draw-offset-y: (root.height - root.side) / 2;
+    horizontal-stretch: 1; height: root.field-height;
+    background: transparent; clip: true;
+    // Polar registration frame: four rings and sixteen spokes, hairline, behind every mark.
+    Rectangle {
+        x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; background: transparent;
+        Rectangle { x: 0px; y: 0px; width: root.side; height: root.side; border-radius: root.side / 2; border-width: 1px; border-color: Theme.border.with-alpha(0.55); background: transparent; }
+        Rectangle { x: root.side * 0.125; y: root.side * 0.125; width: root.side * 0.75; height: root.side * 0.75; border-radius: root.side * 0.375; border-width: 1px; border-color: Theme.border.with-alpha(0.45); background: transparent; }
+        Rectangle { x: root.side * 0.25; y: root.side * 0.25; width: root.side * 0.5; height: root.side * 0.5; border-radius: root.side * 0.25; border-width: 1px; border-color: Theme.border.with-alpha(0.35); background: transparent; }
+        Rectangle { x: root.side * 0.375; y: root.side * 0.375; width: root.side * 0.25; height: root.side * 0.25; border-radius: root.side * 0.125; border-width: 1px; border-color: Theme.border.with-alpha(0.25); background: transparent; }
+        Path {
+            x: 0px; y: 0px; width: root.side; height: root.side;
+            viewbox-x: 0; viewbox-y: 0; viewbox-width: 300; viewbox-height: 300;
+            commands: "M150 150 L300 150 M150 150 L288.6 207.4 M150 150 L256.1 256.1 M150 150 L207.4 288.6 M150 150 L150 300 M150 150 L92.6 288.6 M150 150 L43.9 256.1 M150 150 L11.4 207.4 M150 150 L0 150 M150 150 L11.4 92.6 M150 150 L43.9 43.9 M150 150 L92.6 11.4 M150 150 L150 0 M150 150 L207.4 11.4 M150 150 L256.1 43.9 M150 150 L288.6 92.6";
+            stroke: Theme.border.with-alpha(0.45); stroke-width: 0.8px; fill: transparent;
+        }
+    }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.edges; fill: transparent; stroke: Theme.text-muted.with-alpha(0.75); stroke-width: 1px; }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.fills; fill: Theme.c1.with-alpha(0.08); }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.solid; fill: Theme.c1.with-alpha(0.85); }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.slid; fill: Theme.c3.with-alpha(0.85); }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.jumped; fill: Theme.hi.with-alpha(0.85); }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.lines; fill: transparent; stroke: Theme.c3; stroke-width: 1.4px; }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.hand; fill: transparent; stroke: Theme.hi; stroke-width: 2px; }
     for n in root.nodes: Rectangle {
         // Pebble-box positions change every step; static panels never show the tween.
         animate x, y { duration: root.reduce-motion ? 0ms : 120ms; }
-        x: root.draw-offset-x + (n.x - n.r) * root.px-per-unit; y: (n.y - n.r) * root.px-per-unit;
+        x: root.draw-offset-x + (n.x - n.r) * root.px-per-unit; y: root.draw-offset-y + (n.y - n.r) * root.px-per-unit;
         width: n.r * 2 * root.px-per-unit; height: n.r * 2 * root.px-per-unit;
         border-radius: n.r * root.px-per-unit;
         property <bool> linked: root.xray-step >= 0 && n.link-step == root.xray-step;
         // A held state, never an animation: the linked marks keep their ink and a focus ring,
         // the rest step back only while a real mark exists for the held step.
         opacity: !root.xray-active || root.xray-step < 0 || linked ? 1.0 : 0.28;
-        background: n.cur ? Theme.hi : (n.on ? Theme.c1 : Theme.cell-off);
-        border-width: linked ? 2px : 1px;
-        border-color: linked ? Theme.hi : Theme.border;
+        // The current step is a red ring on an ink/paper fill, so its label keeps full contrast.
+        background: n.cur ? Theme.text : (n.on ? Theme.c1 : Theme.cell-off);
+        border-width: n.cur || linked ? 2px : 1px;
+        border-color: n.cur || linked ? Theme.hi : Theme.border;
         // Canvas labels scale with the drawing, so they follow the node radius, not a text role.
         Text { width: parent.width; height: parent.height; text: n.label; font-size: 7px * root.px-per-unit; color: (n.cur || n.on) ? Theme.on-accent : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    // Clicking the field or its blank margins moves focus out of a numeric edit.
+    TouchArea {
+        x: 0px; y: 0px; width: parent.width; height: parent.height;
+        clicked => { root.focus-window(); }
     }
     // Read the drawing under the pointer. The host finds the nearest step-linked mark, so the
     // same link works in the other direction: the roll marks the time that step occupies.
     probe := TouchArea {
-        x: root.draw-offset-x; y: 0px; width: 300px; height: 300px;
-        moved => { root.probe-at(probe.mouse-x / root.px-per-unit, probe.mouse-y / root.px-per-unit); }
+        x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side;
+        moved => {
+            root.probe-at(probe.mouse-x / root.px-per-unit, probe.mouse-y / root.px-per-unit);
+            HoverTip.text = "Hover a mark to link that step in the signal band";
+            HoverTip.owner-x = probe.absolute-position.x;
+            HoverTip.owner-y = probe.absolute-position.y;
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.focus-window(); }
+        }
         changed has-hover => {
-            if (!probe.has-hover) { root.probe-at(-9999px, -9999px); }
+            if (!probe.has-hover) {
+                root.probe-at(-9999px, -9999px);
+                if (HoverTip.owner-x == probe.absolute-position.x && HoverTip.owner-y == probe.absolute-position.y) {
+                    HoverTip.text = "";
+                }
+            }
         }
     }
+}
+
+// Piano keyboard gutter for the roll and the history. Each semitone row is one key; the black
+// keys are shorter and sit against the roll edge so the note rows can be read at a glance.
+component PianoKeys inherits Rectangle {
+    in property <int> lo: 48;
+    in property <int> hi: 72;
+    in property <float> vb-y: 0;
+    in property <float> vb-h: 200;
+    background: Theme.bg1;
+    property <int> rows: Math.max(0, root.hi - root.lo);
+    property <float> unit: 200.0 / Math.max(root.hi - root.lo, 1);
+    for i in root.rows: Rectangle {
+        property <int> note: root.hi - 1 - i;
+        y: (i * root.unit - root.vb-y) / Math.max(root.vb-h, 0.0001) * parent.height;
+        height: root.unit / Math.max(root.vb-h, 0.0001) * parent.height;
+        x: 0px; width: parent.width;
+        background: Theme.control;
+        border-width: 1px; border-color: Theme.border.with-alpha(0.55);
+        visible: self.y + self.height >= 0px && self.y <= parent.height;
+    }
+    // Black keys sit over the white bed and stop short of the roll edge, like a real keyboard.
+    for i in root.rows: Rectangle {
+        property <int> note: root.hi - 1 - i;
+        property <bool> black: Math.mod(self.note, 12) == 1 || Math.mod(self.note, 12) == 3 || Math.mod(self.note, 12) == 6 || Math.mod(self.note, 12) == 8 || Math.mod(self.note, 12) == 10;
+        y: (i * root.unit - root.vb-y) / Math.max(root.vb-h, 0.0001) * parent.height;
+        height: root.unit / Math.max(root.vb-h, 0.0001) * parent.height;
+        x: parent.width * 0.38;
+        width: parent.width * 0.62;
+        background: Theme.bg1;
+        border-width: 1px; border-color: Theme.bg1;
+        visible: self.black && self.y + self.height >= 0px && self.y <= parent.height;
+    }
+    // Octave marks on the C keys, so the gutter reads as a keyboard rather than stripes.
+    for i in root.rows: Text {
+        property <int> note: root.hi - 1 - i;
+        y: (i * root.unit - root.vb-y) / Math.max(root.vb-h, 0.0001) * parent.height;
+        height: root.unit / Math.max(root.vb-h, 0.0001) * parent.height;
+        visible: Math.mod(self.note, 12) == 0 && self.height >= 7px && self.y >= 0px && self.y + self.height <= parent.height;
+        x: 2px; width: parent.width - 6px;
+        text: "C\{Math.round(Math.floor(self.note / 12) - 1)}";
+        color: Theme.text-muted; font-size: 7px;
+        horizontal-alignment: left; vertical-alignment: center;
+    }
+    Rectangle { x: parent.width - 1px; y: 0px; width: 1px; height: parent.height; background: Theme.border; }
 }
 
 export component AppWindow inherits Window {
     title: "nelody seq";
     // Fixed layout size: the window never resizes, so the host cannot fight over it.
     in property <length> base-width: 860px;
-    in property <length> base-height: 697px;
+    in property <length> base-height: 840px;
+    // The 796px content area splits 40/60: a 318px phase field, an 8px gutter, a 470px rack.
+    property <length> view-width: 318px;
+    property <length> rack-width: 470px;
+    property <length> rack-x: 326px;
     preferred-width: root.base-width; preferred-height: root.base-height;
     background: @linear-gradient(135deg, Theme.bg1 0%, Theme.bg2 50%, Theme.bg3 100%);
     in property <int> mode: 0;
+    // Presentation family of the active generator, from `Mode::group().rank()`: the five-block
+    // code strip in the banner reads it. It is a pure label; the host index above stays the key.
+    in property <int> mode-group: 0;
+    pure function two-digit(index: int) -> string {
+        return index < 9 ? "0\{index + 1}" : "\{index + 1}";
+    }
+    pure function root-name(pc: int) -> string {
+        if (pc == 1) { return "C#"; }
+        if (pc == 2) { return "D"; }
+        if (pc == 3) { return "D#"; }
+        if (pc == 4) { return "E"; }
+        if (pc == 5) { return "F"; }
+        if (pc == 6) { return "F#"; }
+        if (pc == 7) { return "G"; }
+        if (pc == 8) { return "G#"; }
+        if (pc == 9) { return "A"; }
+        if (pc == 10) { return "A#"; }
+        if (pc == 11) { return "B"; }
+        return "C";
+    }
     in property <float> steps: 16;
     in property <float> max-steps: 256;
     in property <bool> round-steps: true;
@@ -1049,17 +1204,19 @@ export component AppWindow inherits Window {
     // DAW track hosting this instance; empty when the host does not report one.
     in property <string> track-name: "";
     // Any text field with keyboard focus. Rust reads this each frame (see `keys.rs`).
-    out property <bool> text-focused: midi-input.has-focus || max-steps-box.editing || tuning-root.editing || tuning-oct.editing || edo-row.editing || midi-root-box.editing || cents-box.editing || bend-box.editing || hist-box.editing || rate-field.editing || OptEdit.index >= 0;
+    out property <bool> text-focused: midi-input.has-focus || max-steps-box.editing || tuning-root.editing || tuning-oct.editing || edo-row.editing || tuning-bend.editing || midi-root-box.editing || cents-box.editing || bend-box.editing || hist-box.editing || rate-field.editing || OptEdit.index >= 0;
     in-out property <string> export-status: "";
     // -1 forces the first update tick to push the real palette (project or global setting)
     // instead of leaving the Slint defaults visible.
     in property <int> theme-index: -1;
     in property <[ModeRow]> mode-rows;
+    // Display positions → stable host indices, matching the grouped selector top to bottom.
+    in property <[int]> mode-order;
     in property <string> app-version: "";
     in-out property <bool> mode-menu-open: false;
     // Dropdown anchors; the fixed layout hangs both menus directly under their controls.
-    in property <length> mode-menu-x: 384px;
-    in property <length> mode-menu-y: 86px;
+    in-out property <length> mode-menu-x: 384px;
+    in-out property <length> mode-menu-y: 86px;
     in-out property <bool> rate-menu-open: false;
     in property <length> rate-menu-x: 55px;
     in property <length> rate-menu-y: 386px;
@@ -1123,14 +1280,50 @@ export component AppWindow inherits Window {
     in property <string> history-probe: "M0 0";
     in property <bool> history-overlay-on: true;
     in property <string> history-range: "";
+    // 0 = right-to-left record, 1 = left-to-right editable loop grid.
+    in-out property <int> view-mode: 0;
+    in-out property <bool> edit-menu-open: false;
+    in-out property <length> edit-menu-x: 0px;
+    in-out property <length> edit-menu-y: 0px;
+    in property <[string]> loop-ruler;
+    in property <int> loop-lo: 48;
+    in property <int> loop-hi: 72;
+    in property <string> loop-range: "";
+    in property <string> loop-bg: "M0 0";
+    in property <string> loop-bg-bars: "M0 0";
+    in property <string> loop-grid: "M0 0";
+    in property <string> loop-grid-steps: "M0 0";
+    in property <string> loop-grid-beats: "M0 0";
+    in property <string> loop-grid-bars: "M0 0";
+    in property <string> loop-notes-p0: "M0 0";
+    in property <string> loop-notes-p1: "M0 0";
+    in property <string> loop-notes-p2: "M0 0";
+    in property <string> loop-notes-p3: "M0 0";
+    in property <string> loop-marks-on: "M0 0";
+    in property <string> loop-marks-off: "M0 0";
+    in property <string> loop-manual: "M0 0";
+    in property <string> loop-edited: "M0 0";
+    in property <string> loop-slides: "M0 0";
+    in-out property <float> loop-zoom-x: 1.0;
+    in-out property <float> loop-zoom-y: 1.0;
+    in-out property <float> loop-pan-x: 0.0;
+    in-out property <float> loop-pan-y: 0.0;
+    in-out property <bool> loop-follow: true;
+    in-out property <bool> loop-cursor-visible: false;
+    in-out property <int> loop-cursor-step: 0;
+    in-out property <int> loop-cursor-note: 60;
+    in-out property <bool> loop-press: false;
+    // Scrollbar drag state: axis 1 = horizontal, 2 = vertical.
+    in-out property <int> loop-scroll-drag-axis: 0;
+    in-out property <float> loop-scroll-drag-start: 0.0;
+    in-out property <length> loop-scroll-drag-x: 0px;
+    in-out property <length> loop-scroll-drag-y: 0px;
     // Editor-only view state: zoom > 1 magnifies; pan 0 = newest/top.
     in-out property <float> history-zoom-x: 1.0;
     in-out property <float> history-zoom-y: 1.0;
     in-out property <float> history-pan-x: 0.0;
     in-out property <float> history-pan-y: 0.0;
     in property <bool> history-running: false;
-    in-out property <bool> history-editing: root.edit-mode > 0 || root.history-gate-dragging;
-    in-out property <bool> history-gate-dragging: false;
     in-out property <bool> history-pan-drag: false;
     in-out property <int> history-pan-axis: 0;
     in-out property <float> history-pan-start: 0.0;
@@ -1142,12 +1335,6 @@ export component AppWindow inherits Window {
     in-out property <float> history-scroll-drag-start: 0.0;
     in-out property <length> history-scroll-drag-x: 0px;
     in-out property <length> history-scroll-drag-y: 0px;
-    in-out property <bool> notes-press: false;
-    in-out property <bool> notes-dragging: false;
-    in-out property <length> notes-start-x: 0px;
-    in-out property <float> notes-cx: 0.0;
-    in-out property <bool> pitch-press: false;
-    in-out property <bool> edit-advanced: false;
     in-out property <int> gate-snap-index: 1;
     // Steps in the visible history window, pushed from the host clock rate.
     in property <float> steps-per-beat: 4.0;
@@ -1160,25 +1347,32 @@ export component AppWindow inherits Window {
     callback xray-hover(int);
     property <float> history-vb-w: 800.0 / Math.max(1.0, root.history-zoom-x);
     property <float> history-vb-h: 200.0 / Math.max(1.0, root.history-zoom-y);
-    // Live clock follows the newest note. A stopped clock and edit mode allow inspection/pans.
-    property <float> history-vb-x: (root.history-running || root.history-editing) ? (800.0 - root.history-vb-w) : (800.0 - root.history-vb-w) * root.history-pan-x;
+    // Live clock follows the newest note; a stopped clock allows inspection panning.
+    property <float> history-vb-x: root.history-running ? (800.0 - root.history-vb-w) : (800.0 - root.history-vb-w) * root.history-pan-x;
     property <float> history-vb-y: (200.0 - root.history-vb-h) * root.history-pan-y;
     // 0 = newest edge of the window, 1 = the drawing's right edge; outside means panned away.
     property <float> playhead-x: (800.0 - root.history-vb-x) / Math.max(root.history-vb-w, 1.0);
-    changed edit-mode => {
-        root.notes-press = false;
-        root.notes-dragging = false;
-        root.pitch-press = false;
-        root.history-gate-dragging = false;
-        if (root.edit-mode > 0) {
-            root.ensure-edit-zoom();
-        } else {
-            root.history-pan-x = 0.0;
-            root.edit-advanced = false;
+    property <float> loop-vb-w: 800.0 / Math.max(1.0, root.loop-zoom-x);
+    property <float> loop-vb-h: 200.0 / Math.max(1.0, root.loop-zoom-y);
+    property <float> loop-vb-x: (800.0 - root.loop-vb-w) * root.loop-pan-x;
+    property <float> loop-vb-y: (200.0 - root.loop-vb-h) * root.loop-pan-y;
+    property <float> loop-cell-w: 800.0 / Math.max(1.0, root.steps);
+    property <float> loop-row-h: 200.0 / Math.max(root.loop-hi - root.loop-lo, 1);
+    changed view-mode => {
+        root.edit-menu-open = false;
+        root.loop-press = false;
+        if (root.view-mode == 0) {
+            root.edit-mode = 0;
+            root.loop-cursor-visible = false;
         }
     }
-    changed edit-advanced => {
-        if (!root.edit-advanced && root.edit-mode > 1 && root.edit-mode != 7) { root.edit-mode = 1; }
+    changed edit-mode => {
+        root.loop-press = false;
+        root.edit-menu-open = false;
+        root.loop-cursor-visible = root.view-mode == 1 && root.edit-mode > 0;
+        if (root.edit-mode > 0) {
+            root.ensure-loop-zoom();
+        }
     }
     pure function gate-snap-unit() -> float {
         if (root.gate-snap-index == 0) { return 0.25; }
@@ -1193,7 +1387,7 @@ export component AppWindow inherits Window {
         root.history-zoom-y = Math.max(1.0, Math.min(8.0, root.history-zoom-y * factor));
         let nx = Math.max(0.01, 800.0 - root.history-vb-w);
         let ny = Math.max(0.01, 200.0 - root.history-vb-h);
-        root.history-pan-x = (root.history-running && !root.history-editing)
+        root.history-pan-x = root.history-running
             ? 0.0
             : Math.max(0.0, Math.min(1.0, (cx * 800.0 - root.history-vb-w * 0.5) / nx));
         root.history-pan-y = Math.max(0.0, Math.min(1.0, (cy * 200.0 - root.history-vb-h * 0.5) / ny));
@@ -1204,16 +1398,72 @@ export component AppWindow inherits Window {
         root.history-pan-x = 0.0;
         root.history-pan-y = 0.0;
     }
-    // Entering edit mode zooms in until one step is at least ~6.5 logical px wide, so dense
-    // 1/32 and 1/64 lines are still reachable with the pointer.
-    function ensure-edit-zoom() {
-        let visible-steps = Math.max(1.0, root.history-bars * 4.0 * Math.max(root.steps-per-beat, 0.25));
-        let natural-step = 800.0 / visible-steps;
-        let target = Math.max(1.0, Math.min(8.0, 6.5 / Math.max(natural-step, 0.0001)));
-        if (target > root.history-zoom-x) {
-            root.history-zoom-x = target;
-            root.history-pan-x = 0.0;
+    function zoom-loop(factor: float) {
+        let cx = (root.loop-vb-x + root.loop-vb-w * 0.5) / 800.0;
+        let cy = (root.loop-vb-y + root.loop-vb-h * 0.5) / 200.0;
+        root.loop-zoom-x = Math.max(1.0, Math.min(16.0, root.loop-zoom-x * factor));
+        root.loop-zoom-y = Math.max(1.0, Math.min(16.0, root.loop-zoom-y * factor));
+        let nx = Math.max(0.01, 800.0 - root.loop-vb-w);
+        let ny = Math.max(0.01, 200.0 - root.loop-vb-h);
+        root.loop-pan-x = Math.max(0.0, Math.min(1.0, (cx * 800.0 - root.loop-vb-w * 0.5) / nx));
+        root.loop-pan-y = Math.max(0.0, Math.min(1.0, (cy * 200.0 - root.loop-vb-h * 0.5) / ny));
+    }
+    function zoom-loop-y(factor: float) {
+        let cy = (root.loop-vb-y + root.loop-vb-h * 0.5) / 200.0;
+        root.loop-zoom-y = Math.max(1.0, Math.min(16.0, root.loop-zoom-y * factor));
+        let ny = Math.max(0.01, 200.0 - root.loop-vb-h);
+        root.loop-pan-y = Math.max(0.0, Math.min(1.0, (cy * 200.0 - root.loop-vb-h * 0.5) / ny));
+    }
+    function fit-loop() {
+        root.loop-zoom-x = 1.0;
+        root.loop-zoom-y = 1.0;
+        root.loop-pan-x = 0.0;
+        root.loop-pan-y = 0.0;
+        root.loop-follow = false;
+    }
+    function ensure-loop-zoom() {
+        let natural-step = 800.0 / Math.max(1.0, root.steps);
+        let target = Math.max(1.0, Math.min(16.0, 6.5 / Math.max(natural-step, 0.0001)));
+        if (target > root.loop-zoom-x) {
+            root.loop-zoom-x = target;
+            root.loop-pan-x = 0.0;
         }
+    }
+    function reveal-loop-step(step: int, note: int) {
+        let x0 = step * root.loop-cell-w;
+        let x1 = x0 + root.loop-cell-w;
+        let y0 = (root.loop-hi - 1 - note) * root.loop-row-h;
+        let y1 = y0 + root.loop-row-h;
+        if (root.loop-zoom-x > 1.0) {
+            let nx = Math.max(0.01, 800.0 - root.loop-vb-w);
+            if (x0 < root.loop-vb-x) {
+                root.loop-pan-x = Math.max(0.0, x0 / nx);
+            } else if (x1 > root.loop-vb-x + root.loop-vb-w) {
+                root.loop-pan-x = Math.max(0.0, Math.min(1.0, (x1 - root.loop-vb-w) / nx));
+            }
+        }
+        if (root.loop-zoom-y > 1.0) {
+            let ny = Math.max(0.01, 200.0 - root.loop-vb-h);
+            if (y0 < root.loop-vb-y) {
+                root.loop-pan-y = Math.max(0.0, y0 / ny);
+            } else if (y1 > root.loop-vb-y + root.loop-vb-h) {
+                root.loop-pan-y = Math.max(0.0, Math.min(1.0, (y1 - root.loop-vb-h) / ny));
+            }
+        }
+    }
+    function follow-loop() {
+        if (root.view-mode == 1 && root.loop-follow && root.current-step >= 0) {
+            reveal-loop-step(root.current-step, root.loop-cursor-note);
+        }
+    }
+    changed current-step => { root.follow-loop(); }
+    changed loop-follow => {
+        if (root.loop-follow) { root.follow-loop(); }
+    }
+    changed loop-lo => { root.loop-cursor-note = Math.max(root.loop-lo, root.loop-cursor-note); }
+    changed loop-hi => { root.loop-cursor-note = Math.min(root.loop-hi - 1, root.loop-cursor-note); }
+    changed steps => {
+        root.loop-cursor-step = Math.max(0, Math.min(Math.floor(root.steps) - 1, root.loop-cursor-step));
     }
     in property <[ViewNode]> view-nodes;
     in property <string> view-edges: "M0 0";
@@ -1226,14 +1476,15 @@ export component AppWindow inherits Window {
     in property <string> mode-math: "";
     in property <string> edit-status: "";
     in-out property <int> edit-mode: 0;
+    in property <[string]> edit-mode-names: ["OFF", "HIT", "PROB", "ACC", "CLR", "RAT", "TIME", "GATE", "PITCH"];
     in property <[string]> preset-names;
     callback set-mode(int);
     callback apply-preset(int);
-    callback edit-overlay(float, int);
-    /// content x (0..1), gate snap unit, phase (0 start, 1 move, 2 end)
-    callback edit-gate(float, float, int);
-    /// content x (0..1), pitch y (0..1), phase (0 start, 1 move, 2 end, 3 rest)
-    callback edit-note(float, float, int);
+    /// content x (0..1), content y (0..1), mode, phase (0 start, 1 move, 2 end, 3 rest), gate snap
+    callback edit-loop(float, float, int, int, float);
+    /// cursor step, cursor pitch, mode
+    callback edit-loop-cursor(int, int, int);
+    callback loop-cursor-moved(int, int);
     callback clear-edits();
     callback undo-edit();
     callback redo-edit();
@@ -1283,12 +1534,38 @@ export component AppWindow inherits Window {
             root.settings-open = !root.settings-open;
             return true;
         }
+        if (root.edit-menu-open && text == Key.Escape) {
+            root.edit-menu-open = false;
+            nav.focus();
+            return true;
+        }
+        if (root.view-mode == 1 && nav.has-focus) {
+            let last-step = Math.max(0, Math.floor(root.steps) - 1);
+            if (text == Key.LeftArrow || text == Key.RightArrow || text == Key.UpArrow || text == Key.DownArrow) {
+                if (text == Key.LeftArrow) { root.loop-cursor-step = Math.max(0, root.loop-cursor-step - 1); }
+                if (text == Key.RightArrow) { root.loop-cursor-step = Math.min(last-step, root.loop-cursor-step + 1); }
+                if (text == Key.UpArrow) { root.loop-cursor-note = Math.min(127, root.loop-cursor-note + 1); }
+                if (text == Key.DownArrow) { root.loop-cursor-note = Math.max(0, root.loop-cursor-note - 1); }
+                root.loop-cursor-visible = true;
+                root.reveal-loop-step(root.loop-cursor-step, root.loop-cursor-note);
+                root.loop-cursor-moved(root.loop-cursor-step, root.loop-cursor-note);
+                return true;
+            }
+            if (text == Key.Home) { root.loop-cursor-step = 0; root.loop-cursor-visible = true; root.reveal-loop-step(0, root.loop-cursor-note); root.loop-cursor-moved(0, root.loop-cursor-note); return true; }
+            if (text == Key.End) { root.loop-cursor-step = last-step; root.loop-cursor-visible = true; root.reveal-loop-step(last-step, root.loop-cursor-note); root.loop-cursor-moved(last-step, root.loop-cursor-note); return true; }
+            if (text == Key.Return || text == Key.Space) {
+                root.loop-cursor-visible = true;
+                root.edit-loop-cursor(root.loop-cursor-step, root.loop-cursor-note, root.edit-mode == 0 ? 1 : root.edit-mode);
+                return true;
+            }
+        }
         if (text == Key.Escape) {
             root.settings-open = false;
             root.mode-menu-open = false;
             root.tuning-open = false;
             root.scope-menu-open = false;
             root.wave-menu-target = -1;
+            root.edit-menu-open = false;
             nav.focus();
             return true;
         }
@@ -1348,63 +1625,63 @@ export component AppWindow inherits Window {
         return root.cells;
     }
     pure function pulse-label(mode: int) -> string {
-        if (mode == 1) { return "Ruler order"; }
-        if (mode == 2) { return "Target hits"; }
+        if (mode == 1) { return "Order"; }
+        if (mode == 2) { return "Hits"; }
         if (mode == 3) { return "Degree"; }
-        if (mode == 4) { return "Requested hits"; }
-        if (mode == 5) { return "Dice per bar"; }
-        if (mode == 6) { return "Triad span"; }
-        if (mode == 7) { return "Generation"; }
-        if (mode == 8) { return "Walk activity"; }
-        if (mode == 9) { return "Requested hits"; }
-        if (mode == 10) { return "Grammar cutoff"; }
-        if (mode == 11) { return "Sieve terms"; }
+        if (mode == 4) { return "Hits"; }
+        if (mode == 5) { return "Dice"; }
+        if (mode == 6) { return "Span"; }
+        if (mode == 7) { return "Gen"; }
+        if (mode == 8) { return "Activity"; }
+        if (mode == 9) { return "Hits"; }
+        if (mode == 10) { return "Cutoff"; }
+        if (mode == 11) { return "Terms"; }
         if (mode == 12) { return "Slope"; }
-        if (mode == 13) { return "Onset chance"; }
+        if (mode == 13) { return "Chance"; }
         if (mode == 14) { return "Notes"; }
         if (mode == 15) { return "Notes"; }
         if (mode == 16) { return "Notes"; }
-        if (mode == 17) { return "Motif length"; }
-        if (mode == 18) { return "Register bits"; }
-        if (mode == 19 || mode == 20 || mode == 21 || mode == 22 || mode == 23 || mode == 24 || mode == 28) { return "Target hits"; }
-        if (mode == 25 || mode == 26) { return "Chord tones"; }
+        if (mode == 17) { return "Motif"; }
+        if (mode == 18) { return "Bits"; }
+        if (mode == 19 || mode == 20 || mode == 21 || mode == 22 || mode == 23 || mode == 24 || mode == 28) { return "Hits"; }
+        if (mode == 25 || mode == 26) { return "Chords"; }
         if (mode == 27) { return "Order"; }
         if (mode == 29) { return "Warm-up"; }
         return "Pulses";
     }
     pure function density-label(mode: int) -> string {
-        if (mode == 2) { return "Growth (r)"; }
-        if (mode == 8) { return "Leapiness"; }
-        if (mode == 13) { return "Onset chance"; }
-        if (mode == 14 || mode == 15) { return "Root bias"; }
-        if (mode == 16) { return "Leapiness"; }
-        if (mode == 21) { return "Step size"; }
-        if (mode == 22) { return "Tail weight"; }
+        if (mode == 2) { return "Growth"; }
+        if (mode == 8) { return "Leap"; }
+        if (mode == 13) { return "Chance"; }
+        if (mode == 14 || mode == 15) { return "Bias"; }
+        if (mode == 16) { return "Leap"; }
+        if (mode == 21) { return "Step"; }
+        if (mode == 22) { return "Tail"; }
         if (mode == 23) { return "Map μ"; }
         if (mode == 24) { return "Chaos a"; }
         if (mode == 25 || mode == 27) { return "Gate"; }
         if (mode == 26) { return "Approach"; }
-        if (mode == 29) { return "Cell density"; }
+        if (mode == 29) { return "Cells"; }
         return "Density";
     }
     pure function phase-label(mode: int) -> string {
         if (mode == 4) { return "Coupling"; }
-        if (mode == 8) { return "Step/leap"; }
-        if (mode == 17) { return "Mutation"; }
-        if (mode == 18) { return "Register flip"; }
-        if (mode == 19 || mode == 20) { return "Run offset"; }
+        if (mode == 8) { return "Step"; }
+        if (mode == 17) { return "Mutate"; }
+        if (mode == 18) { return "Flip"; }
+        if (mode == 19 || mode == 20) { return "Offset"; }
         if (mode == 21 || mode == 22) { return "Drift"; }
-        if (mode == 23 || mode == 24) { return "Initial x"; }
-        if (mode == 25 || mode == 26) { return "Direction"; }
-        if (mode == 27) { return "Rotation"; }
-        return "Osc phase";
+        if (mode == 23 || mode == 24) { return "Init x"; }
+        if (mode == 25 || mode == 26) { return "Dir"; }
+        if (mode == 27) { return "Rotate"; }
+        return "Phase";
     }
     pure function osc-label(mode: int) -> string {
-        if (mode == 8) { return "Leap bias"; }
-        return "Osc cycles";
+        if (mode == 8) { return "Leap"; }
+        return "Cycles";
     }
     pure function ca-label(mode: int) -> string {
-        if (mode == 11) { return "Sieve moduli"; }
+        if (mode == 11) { return "Moduli"; }
         if (mode == 29) { return "Rule"; }
         return "CA rule";
     }
@@ -1417,7 +1694,7 @@ export component AppWindow inherits Window {
         return "Life";
     }
     pure function regen-label(mode: int) -> string {
-        return "Regenerate after (lengths, 0=off)";
+        return "Regenerate after";
     }
     property <[string]> mode-names: [
         "Euclidean", "Golomb Ruler", "Logistic Map", "Eulerian Walk", "Arnold Circle Map",
@@ -1470,20 +1747,20 @@ export component AppWindow inherits Window {
         { label: root.phase-label(root.mode), min: 0, max: 1, value: root.phase, text: "\{Math.round(root.phase * 360)}°", step: 0.01, number: "\{Math.round(root.phase * 360)}", scale: 1.0 / 360.0 },
         { label: root.osc-label(root.mode), min: root.mode == 16 ? 1 : 0.125, max: root.mode == 16 ? 16 : 8, value: root.mode == 16 ? Math.max(root.osc-rate, 1) : root.osc-rate, text: root.mode == 16 ? "\{Math.round(Math.max(root.osc-rate, 1))}" : "\{Math.round(root.osc-rate * 100) / 100}", step: root.mode == 16 ? 1 : 0.125, number: root.mode == 16 ? "\{Math.round(Math.max(root.osc-rate, 1))}" : "\{Math.round(root.osc-rate * 100) / 100}", scale: 1 },
         { label: root.ca-label(root.mode), min: 0, max: 255, value: root.ca-rule, text: root.mode == 29 ? root.life-rule-name(root.ca-rule) : (root.mode == 16 ? "\{Math.round(root.ca-rule / 255 * 100)}%" : "\{Math.round(root.ca-rule)}"), step: 1, number: root.mode == 16 ? "\{Math.round(root.ca-rule / 255 * 100)}" : "\{Math.round(root.ca-rule)}", scale: root.mode == 16 ? 2.55 : 1 },
-        { label: "Probability", min: 0, max: 1, value: root.probability, text: "\{Math.round(root.probability * 100)}%", step: 0.01, number: "\{Math.round(root.probability * 100)}", scale: 0.01 },
-        { label: "Velocity", min: 0.01, max: 1, value: root.velocity, text: "\{Math.round(root.velocity * 100)}%", step: 0.01, number: "\{Math.round(root.velocity * 100)}", scale: 0.01 },
+        { label: "Prob", min: 0, max: 1, value: root.probability, text: "\{Math.round(root.probability * 100)}%", step: 0.01, number: "\{Math.round(root.probability * 100)}", scale: 0.01 },
+        { label: "Vel", min: 0.01, max: 1, value: root.velocity, text: "\{Math.round(root.velocity * 100)}%", step: 0.01, number: "\{Math.round(root.velocity * 100)}", scale: 0.01 },
         { label: root.regen-label(root.mode), min: 0, max: 256, value: root.regenerate-every, text: "\{Math.round(root.regenerate-every)}", step: 1, number: "\{Math.round(root.regenerate-every)}", scale: 1 },
         { label: root.symmetry-label(root.mode), min: 1, max: 8, value: root.symmetry, text: root.symmetry-text(root.mode, root.symmetry), step: 1, number: "\{Math.round(root.symmetry)}", scale: 1 },
-        { label: "Randomize after lengths", min: 0, max: 256, value: root.randomize-after-lengths, text: "\{Math.round(root.randomize-after-lengths)}", step: 1, number: "\{Math.round(root.randomize-after-lengths)}", scale: 1 },
+        { label: "Randomize after", min: 0, max: 256, value: root.randomize-after-lengths, text: "\{Math.round(root.randomize-after-lengths)}", step: 1, number: "\{Math.round(root.randomize-after-lengths)}", scale: 1 },
         { label: "Swing", min: 0, max: 0.5, value: root.swing, text: "\{Math.round(root.swing * 300)}%", step: 0.01, number: "\{Math.round(root.swing * 300)}", scale: 1.0 / 300.0 },
         // Index 14 is the max-steps box in Settings, not a slider.
         { label: "Max steps", min: 64, max: 1024, value: root.max-steps, text: "\{Math.round(root.max-steps)}", step: 1, number: "\{Math.round(root.max-steps)}", scale: 1 },
         { label: "Slide", min: 0, max: 1, value: root.slide, text: "\{Math.round(root.slide * 100)}%", step: 0.01, number: "\{Math.round(root.slide * 100)}", scale: 0.01 },
         { label: "Accent", min: 0, max: 1, value: root.accent, text: "\{Math.round(root.accent * 100)}%", step: 0.01, number: "\{Math.round(root.accent * 100)}", scale: 0.01 },
-        { label: "Octave jump", min: 0, max: 1, value: root.octave, text: "\{Math.round(root.octave * 100)}%", step: 0.01, number: "\{Math.round(root.octave * 100)}", scale: 0.01 }
+        { label: "Octave", min: 0, max: 1, value: root.octave, text: "\{Math.round(root.octave * 100)}%", step: 0.01, number: "\{Math.round(root.octave * 100)}", scale: 0.01 }
     ];
 
-    // One fixed 860x697 coordinate space; the matrix scrolls fixed-width cells, so nothing reflows.
+    // One fixed 860x840 coordinate space; the matrix scrolls fixed-width cells, so nothing reflows.
     // Also the keyboard root: it owns focus at startup and maps window shortcuts.
     nav := FocusScope {
         width: root.base-width; height: root.base-height;
@@ -1493,20 +1770,15 @@ export component AppWindow inherits Window {
             reject
         }
 
-        // Faint graph paper for Sketch; it sits below the layout so only gaps between cards show it.
-        Rectangle {
-            visible: root.theme-index == 0;
-            for i in 38: Rectangle { y: (i + 1) * 20px; height: 1px; background: Theme.border.with-alpha(0.16); }
-            for i in 43: Rectangle { x: (i + 1) * 20px; width: 1px; height: parent.height; background: Theme.border.with-alpha(0.16); }
-        }
-        // Sits behind the controls, so the pulse washes the interface background only.
+        // Sits behind the controls, so the pulse washes the interface background only. The
+        // bloom is a flat light wash, not a coloured gradient: the code colours stay data.
         Rectangle {
             x: 0px; y: 0px; width: parent.width; height: parent.height;
             opacity: 0;
-            background: @linear-gradient(135deg, Theme.c1 0%, Theme.c2 50%, Theme.c3 100%);
+            background: Theme.text;
             states [
                 pulse when root.regen-pulse: {
-                    opacity: 0.16;
+                    opacity: 0.045;
                     in { animate opacity { duration: root.reduce-motion ? 0ms : 70ms; easing: ease-out; } }
                     out { animate opacity { duration: root.reduce-motion ? 0ms : 450ms; easing: ease-in-out; } }
                 }
@@ -1530,68 +1802,33 @@ export component AppWindow inherits Window {
         }
 
     VerticalLayout {
-        padding: 14px; spacing: 2px;
-        HorizontalLayout {
-            height: 34px; spacing: 6px;
-            Text { text: "nelody seq"; color: Theme.text; font-size: Type.display; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; }
-            Text { visible: root.track-name != ""; text: "· \{root.track-name}"; color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
-            // Hover descriptions live in the bottom status strip, clear of the pointer.
-            Rectangle { horizontal-stretch: 1; }
-            Text { text: "CLOCK RATE"; color: Theme.text-muted; font-size: 9px; vertical-alignment: center; }
-            rate-field := RateField {
-                width: 70px; height: 25px;
-                label: "";
-                hint: "Click to type a rate, scroll to step, arrow for the list";
-                value: root.rate < root.rate-names.length ? root.rate-names[root.rate] : "";
-                stepped(d) => { root.step-rate(d); }
-                submitted(s) => { root.rate-submitted(s); }
-                menu-requested => { root.rate-menu-open = true; root.mode-menu-open = false; root.tuning-open = false; root.settings-open = false; }
-            }
-            Rectangle { width: 108px; height: 24px; border-radius: 4px; background: root.free-run ? Theme.c1.with-alpha(0.22) : Theme.control; Text { text: root.free-run ? "SYNC: FREE-RUN" : "SYNC: HOST"; color: root.free-run ? Theme.c1 : Theme.text-muted; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; } free-touch := TipTouch { hint: "Run the internal clock while the host transport is stopped"; clicked => { root.toggle-free-run(); } } }
-            Rectangle {
-                width: 112px; height: 30px; border-radius: 5px; background: Theme.hi;
-                border-width: generate-touch.has-hover ? 2px : 0px; border-color: Theme.c1;
-                Text { text: root.generate-on ? "RE-GENERATE ↻" : "GENERATE ↻"; color: Theme.on-accent; font-size: Type.value; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
-                // The shared focus ring is the same hue as this fill, so the primary action carries
-                // its own contrasting inset ring.
-                if generate-touch.has-focus: Rectangle {
-                    x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
-                    border-radius: 3px; border-width: 1px; border-color: Theme.on-accent; background: transparent;
-                }
-                generate-touch := TipTouch { hint: "Create a new deterministic variation of the current line"; clicked => { root.generate-pressed(); } }
-            }
-            Rectangle { width: 112px; height: 30px; border-radius: 5px; background: randomize-touch.has-hover ? Theme.control-hover : Theme.control; Text { text: "RANDOMIZE ⚄"; color: Theme.text; font-size: Type.value; horizontal-alignment: center; vertical-alignment: center; } randomize-touch := TipTouch { hint: "Randomize the parameter groups enabled in RANDOMIZE SCOPE"; clicked => { root.randomize-pressed(); } } }
-            Rectangle { width: 40px; height: 30px; border-radius: 5px; background: settings-touch.has-hover ? Theme.c2 : Theme.control; Text { text: "⚙"; color: settings-touch.has-hover ? Theme.on-accent : Theme.text; font-size: Type.glyph-large; horizontal-alignment: center; vertical-alignment: center; } settings-touch := TipTouch { hint: "Open settings: theme, presets, limits, export and credits"; clicked => { root.tuning-open = false; root.rate-menu-open = false; root.settings-open = !root.settings-open; if (root.settings-open) { root.matrix-open = false; } } } }
-        }
-        HorizontalLayout {
-            // 300px fits the description and live math line without squeezing the sliders.
-            height: 300px; spacing: 10px;
-            ModePanel {
-                nodes: root.view-nodes; edges: root.view-edges; fills: root.view-fills; solid: root.view-solid; slid: root.view-slid; jumped: root.view-jumped; lines: root.view-lines; hand: root.view-hand;
-                reduce-motion: root.reduce-motion;
-                xray-step: root.hover-step;
-                xray-active: root.xray-active;
-                probe-at(x, y) => { root.probe-at(x, y); }
-            }
-            VerticalLayout {
-                vertical-stretch: 1;
-                spacing: 3px; alignment: stretch;
+        padding-left: 50px; padding-right: 14px; padding-top: 8px; padding-bottom: 6px;
+        spacing: 0px;
+        // Phase Field banner: the active generator is the poster; the meta line sits below it.
+        VerticalLayout {
+            height: 58px; spacing: 0px;
+            HorizontalLayout {
+                height: 38px; spacing: 8px;
                 Rectangle {
-                    height: 30px; border-radius: 4px;
-                    background: mode-menu-touch.has-hover ? Theme.control-hover : Theme.control;
+                    width: 430px; height: 38px; background: transparent;
                     HorizontalLayout {
-                        x: 8px; width: parent.width - 16px; height: parent.height; spacing: 6px;
-                        Text { text: "MODE  ·  \{root.mode-names[root.mode]}"; color: Theme.c1; font-size: Type.title; font-weight: 700; vertical-alignment: center; }
-                        Rectangle { horizontal-stretch: 1; }
-                        Text { text: "▾"; color: Theme.c1; font-size: Type.title; font-weight: 700; vertical-alignment: center; }
+                        height: parent.height; spacing: 6px; alignment: start;
+                        Text { text: root.mode < root.mode-names.length ? root.mode-names[root.mode] : ""; color: Theme.c1; font-size: Type.poster; font-weight: 300; letter-spacing: 2.4px; vertical-alignment: center; horizontal-alignment: left; }
+                        Path { y: (parent.height - 14px) / 2; width: 14px; height: 14px; viewbox-width: 10; viewbox-height: 10; commands: "M0 1 H2 M4 1 H10 M0 4 H2 M4 4 H10 M0 7 H2 M4 7 H10"; fill: transparent; stroke: Theme.text-muted; stroke-width: 1px; }
+                        Path { y: (parent.height - 6px) / 2; width: 8px; height: 6px; viewbox-width: 6; viewbox-height: 4; commands: "M0.5 0.5 L3 3 L5.5 0.5"; fill: transparent; stroke: Theme.text-muted; stroke-width: 1.1px; }
                     }
-                    mode-menu-touch := TipTouch {
-                        hint: "Open the grouped generator list; scroll the header to step modes";
-                        clicked => { root.tuning-open = false; root.rate-menu-open = false; root.settings-open = false; root.mode-menu-open = !root.mode-menu-open; }
-                        // Hovering the mode header and scrolling steps the list; the open list scrolls.
+                    mode-touch := TipTouch {
+                        width: parent.width; height: parent.height;
+                        hint: "Open the grouped generator list; scroll the banner to step modes";
+                        clicked => {
+                            root.tuning-open = false; root.rate-menu-open = false; root.settings-open = false;
+                            root.mode-menu-x = mode-touch.absolute-position.x;
+                            root.mode-menu-y = mode-touch.absolute-position.y + 38px;
+                            root.mode-menu-open = !root.mode-menu-open;
+                        }
                         scroll-event(e) => {
                             if (e.delta-y != 0px) {
-                                root.step-mode(e.delta-y > 0px ? 1 : -1);
+                                root.step-mode(e.delta-y > 0px ? -1 : 1);
                                 accept
                             } else {
                                 reject
@@ -1599,99 +1836,246 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                Text { text: root.mode-help[root.mode]; color: Theme.text; font-size: Type.body; horizontal-alignment: left; wrap: word-wrap; }
-                // The live generator formula sits between the prose description and the controls.
-                Text { height: 16px; text: root.mode-math; color: Theme.text-muted; font-size: Type.value; font-italic: true; horizontal-alignment: left; vertical-alignment: center; overflow: elide; }
-                Rectangle { height: 4px; }
-                HorizontalLayout { spacing: 5px;
-                    OptSlider { opt: root.opts[0]; index: 0; mod-target: 0; changed(v) => { root.set-opt(0, v); } }
-                    if root.shows-param(root.mode, 1): OptSlider { opt: root.opts[1]; index: 1; mod-target: 1; changed(v) => { root.set-opt(1, v); } }
-                    OptSlider { opt: root.opts[2]; index: 2; mod-target: 2; changed(v) => { root.set-opt(2, v); } }
-                    OptSlider { opt: root.opts[3]; index: 3; mod-target: 3; changed(v) => { root.set-opt(3, v); } }
-                }
-                HorizontalLayout {
-                    spacing: 5px;
-                    OptSlider { opt: root.opts[4]; index: 4; mod-target: 4; changed(v) => { root.set-opt(4, v); } }
-                    if root.shows-param(root.mode, 5): OptSlider { opt: root.opts[5]; index: 5; mod-target: 5; changed(v) => { root.set-opt(5, v); } }
-                    if root.shows-param(root.mode, 6): OptSlider { opt: root.opts[6]; index: 6; mod-target: 6; changed(v) => { root.set-opt(6, v); } }
-                    if root.shows-param(root.mode, 7): OptSlider { opt: root.opts[7]; index: 7; mod-target: 7; changed(v) => { root.set-opt(7, v); } }
-                }
-                HorizontalLayout { spacing: 5px;
-                    OptSlider { opt: root.opts[8]; index: 8; mod-target: 8; changed(v) => { root.set-opt(8, v); } }
-                    // Feel row: velocity, gate and swing share the space beside probability.
-                    OptSlider { width: 100px; opt: root.opts[9]; index: 9; mod-target: 11; changed(v) => { root.set-opt(9, v); } }
-                    OptSlider {
-                        width: 82px; index: 40; mod-target: 10;
-                        opt: { label: "Gate", min: 0.02, max: 1, value: root.gate, text: "\{Math.round(root.gate * 100)}%", step: 0.01, number: "\{Math.round(root.gate * 100)}", scale: 0.01 };
-                        changed(v) => { root.set-opt(24, v); }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 180px; height: 30px; background: generate-touch.has-hover ? Theme.c1 : transparent;
+                    border-width: 1px; border-color: Theme.c1;
+                    Text { x: 11px; width: parent.width - 48px; height: parent.height; text: root.generate-on ? "RE-GENERATE" : "GENERATE"; color: generate-touch.has-hover ? Theme.on-accent : Theme.c1; font-size: Type.label; font-weight: 700; letter-spacing: 1.8px; vertical-alignment: center; }
+                    Rectangle {
+                        x: parent.width - 34px; y: 2px; width: 31px; height: 24px; background: Theme.c1;
+                        Path { x: 9px; y: 7px; width: 13px; height: 10px; viewbox-width: 13; viewbox-height: 10; commands: "M0 5 H11 M6 0 L11 5 L6 10"; stroke: Theme.on-accent; stroke-width: 1.4px; fill: transparent; }
                     }
-                    OptSlider { width: 100px; opt: root.opts[13]; index: 13; mod-target: 9; changed(v) => { root.set-opt(13, v); } }
+                    if generate-touch.has-focus: Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-width: 1px; border-color: Theme.hi; background: transparent; }
+                    generate-touch := TipTouch { hint: "Create a new deterministic variation of the current generator"; clicked => { root.generate-pressed(); } }
                 }
-                // Symmetry is not in nelody's ModTarget list, so it registers no modulation target.
-                if root.shows-param(root.mode, 11): HorizontalLayout { spacing: 5px;
-                    OptSlider { opt: root.opts[11]; index: 11; mod-target: -1; changed(v) => { root.set-opt(11, v); } }
+                Rectangle {
+                    width: 104px; height: 30px; background: randomize-touch.has-hover ? Theme.control-hover : transparent;
+                    border-width: 1px; border-color: Theme.border;
+                    Text { width: parent.width; height: parent.height; text: "RANDOMIZE"; color: randomize-touch.has-hover ? Theme.text : Theme.text-muted; font-size: Type.label; letter-spacing: 1.4px; horizontal-alignment: center; vertical-alignment: center; }
+                    randomize-touch := TipTouch { hint: "Randomize the parameter groups enabled in the scope menu"; clicked => { root.randomize-pressed(); } }
                 }
-                if root.mode == 9: HorizontalLayout {
-                    WavePicker {
-                        width: 126px;
-                        paths: root.wave-paths; names: root.wave-names; current: root.osc-wave;
-                        selected(i) => { root.set-osc-wave(i); }
-                        opened(x, y) => { root.wave-menu-target = 0; root.wave-menu-x = x; root.wave-menu-y = y; }
+                Rectangle {
+                    width: 30px; height: 30px; background: settings-touch.has-hover ? Theme.control-hover : transparent;
+                    border-width: 1px; border-color: Theme.border;
+                    Path { x: 8px; y: 8px; width: 14px; height: 14px; viewbox-width: 14; viewbox-height: 14; commands: "M2 11 V5 M7 11 V2 M12 11 V7"; stroke: Theme.text; stroke-width: 1.5px; fill: transparent; }
+                    settings-touch := TipTouch { hint: "Open settings: theme, presets, limits, export, logging and credits"; clicked => { root.tuning-open = false; root.rate-menu-open = false; root.settings-open = !root.settings-open; if (root.settings-open) { root.matrix-open = false; } } }
+                }
+            }
+            HorizontalLayout {
+                height: 20px; spacing: 8px;
+                Text { text: "NELODY SEQ"; color: Theme.text; font-size: Type.label; letter-spacing: 2.4px; vertical-alignment: center; }
+                Rectangle { width: 1px; height: 10px; background: Theme.border; }
+                Text { width: 150px; text: root.track-name != "" ? root.track-name : "CH 01"; color: Theme.text-muted; font-size: Type.label; letter-spacing: 2.4px; vertical-alignment: center; overflow: elide; }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: "CLOCK"; color: Theme.text-muted; font-size: Type.label; vertical-alignment: center; }
+                rate-field := RateField {
+                    width: 70px; height: 20px;
+                    label: "";
+                    hint: "Click to type a rate, scroll to step, arrow for the list";
+                    value: root.rate < root.rate-names.length ? root.rate-names[root.rate] : "";
+                    stepped(d) => { root.step-rate(d); }
+                    submitted(s) => { root.rate-submitted(s); }
+                    menu-requested => { root.rate-menu-open = true; root.mode-menu-open = false; root.tuning-open = false; root.settings-open = false; }
+                }
+                Rectangle {
+                    width: 104px; height: 20px; background: root.free-run ? Theme.c1 : Theme.control; border-width: 1px; border-color: Theme.border;
+                    Rectangle { x: 8px; y: 5px; width: 22px; height: 10px; border-width: 1px; border-color: root.free-run ? Theme.on-accent : Theme.border; background: transparent; Rectangle { x: root.free-run ? 12px : 0px; y: 0px; width: 8px; height: 8px; background: root.free-run ? Theme.on-accent : Theme.text-muted; } }
+                    Text { x: 36px; width: parent.width - 40px; height: parent.height; text: root.free-run ? "FREE" : "HOST"; color: root.free-run ? Theme.on-accent : Theme.text-muted; font-size: Type.label; letter-spacing: 1px; vertical-alignment: center; }
+                    free-touch := TipTouch { width: parent.width; height: parent.height; hint: "Run the internal clock when the host transport is stopped"; clicked => { root.toggle-free-run(); } }
+                }
+                Rectangle { width: 4px; }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        Rectangle { height: 6px; }
+        // 2. One phase field owns the left; the fader rack reads as a measured column beside it.
+        Rectangle {
+            height: 380px;
+            ModePanel {
+                x: 0px; y: 0px; width: root.view-width; field-height: 380px;
+                nodes: root.view-nodes; edges: root.view-edges; fills: root.view-fills; solid: root.view-solid; slid: root.view-slid; jumped: root.view-jumped; lines: root.view-lines; hand: root.view-hand;
+                reduce-motion: root.reduce-motion;
+                xray-step: root.hover-step;
+                xray-active: root.xray-active;
+                probe-at(x, y) => { root.probe-at(x, y); }
+                focus-window() => { nav.focus(); }
+            }
+            VerticalLayout {
+                x: root.rack-x; y: 0px; width: root.rack-width; height: 380px; spacing: 1px; alignment: stretch;
+                ScrollView {
+                    height: 80px;
+                    vertical-scrollbar-policy: as-needed;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        width: root.rack-width - 12px;
+                        padding-top: 6px; padding-bottom: 2px;
+                        Text { width: parent.width; text: root.mode-help[root.mode]; color: Theme.text; font-size: Type.help; horizontal-alignment: left; wrap: word-wrap; }
                     }
-                    Rectangle { horizontal-stretch: 1; }
                 }
-                // Markov transition bias packs four 2-bit fields: rest, repeat, role and novelty.
-                if root.mode == 8: HorizontalLayout {
-                    height: 25px; spacing: 5px;
-                    OptSlider {
-                        width: 170px; index: 41;
-                        hint: "Markov bias: rest, repeat, role-compatible movement and novelty (2 bits each)";
-                        opt: { label: "Transition bias", min: 0, max: 255, value: root.markov-bias, text: "\{Math.round(root.markov-bias)}", step: 1, number: "\{Math.round(root.markov-bias)}", scale: 1 };
-                        changed(v) => { root.set-markov-bias(v); }
-                    }
-                    Text { horizontal-stretch: 1; text: "rest · repeat · role · novelty (2 bits each)"; color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
-                }
-                // Acid controls stay in the generator column, below the shared option rows.
-                if root.mode >= 14: Rectangle { height: 4px; }
-                if root.mode >= 14: HorizontalLayout {
-                    height: 28px; spacing: 5px;
-                    Text { text: "ACID"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; }
-                    OptSlider { horizontal-stretch: 1; opt: root.opts[15]; index: 15; mod-target: 14; changed(v) => { root.set-opt(15, v); } }
-                    OptSlider { horizontal-stretch: 1; opt: root.opts[16]; index: 16; mod-target: 15; changed(v) => { root.set-opt(16, v); } }
-                    OptSlider { horizontal-stretch: 1; opt: root.opts[17]; index: 17; mod-target: 16; changed(v) => { root.set-opt(17, v); } }
-                }
-                // Tuning follows the acid row inside the parameter column, above the MIDI history.
-                // The stretch spacer keeps the tuning block against the history card.
-                Rectangle { vertical-stretch: 1; }
                 Text {
-                    height: 12px; text: "TUNING"; color: Theme.text-muted;
-                    font-size: Type.caption; vertical-alignment: center;
+                    width: parent.width; height: 30px; text: root.mode-math; color: Theme.text-muted;
+                    font-size: Type.math; font-italic: true;
+                    horizontal-alignment: left; vertical-alignment: top;
+                    wrap: word-wrap; overflow: elide;
                 }
-                // Root, Scale, Octave and NTS share one equal-width row; EDO joins it only for
-                // Equal (EDO), so a five-control tuning block still fits the fixed 300px column.
+                Rectangle { height: 3px; }
+                Rectangle { height: 1px; background: Theme.border; }
+                Rectangle { height: 3px; }
+                // The fader rack scrolls inside its own region, so no generator control can push
+                // into the tuning row anchored at the foot of the rack.
+                ScrollView {
+                    vertical-stretch: 1;
+                    vertical-scrollbar-policy: as-needed;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        width: root.rack-width - 12px;
+                        spacing: 0px;
+                        GridLayout {
+                            width: parent.width; spacing: 4px;
+                            OptSlider { row: 0; col: 0; opt: root.opts[0]; index: 0; mod-target: 0; changed(v) => { root.set-opt(0, v); } }
+                            if root.shows-param(root.mode, 1): OptSlider { row: 0; col: 1; opt: root.opts[1]; index: 1; mod-target: 1; changed(v) => { root.set-opt(1, v); } }
+                            OptSlider { row: 1; col: 0; opt: root.opts[2]; index: 2; mod-target: 2; changed(v) => { root.set-opt(2, v); } }
+                            OptSlider { row: 1; col: 1; opt: root.opts[3]; index: 3; mod-target: 3; changed(v) => { root.set-opt(3, v); } }
+                            OptSlider { row: 2; col: 0; opt: root.opts[4]; index: 4; mod-target: 4; changed(v) => { root.set-opt(4, v); } }
+                            if root.shows-param(root.mode, 5): OptSlider { row: 2; col: 1; opt: root.opts[5]; index: 5; mod-target: 5; changed(v) => { root.set-opt(5, v); } }
+                            if root.shows-param(root.mode, 6): OptSlider { row: 3; col: 0; opt: root.opts[6]; index: 6; mod-target: 6; changed(v) => { root.set-opt(6, v); } }
+                            if root.shows-param(root.mode, 7): OptSlider { row: 3; col: 1; opt: root.opts[7]; index: 7; mod-target: 7; changed(v) => { root.set-opt(7, v); } }
+                            OptSlider { row: 4; col: 0; opt: root.opts[8]; index: 8; mod-target: 8; changed(v) => { root.set-opt(8, v); } }
+                            OptSlider { row: 4; col: 1; opt: root.opts[9]; index: 9; mod-target: 11; changed(v) => { root.set-opt(9, v); } }
+                            OptSlider {
+                                row: 5; col: 0; index: 40; mod-target: 10;
+                                opt: { label: "Gate", min: 0.02, max: 1, value: root.gate, text: "\{Math.round(root.gate * 100)}%", step: 0.01, number: "\{Math.round(root.gate * 100)}", scale: 0.01 };
+                                changed(v) => { root.set-opt(24, v); }
+                            }
+                            OptSlider { row: 5; col: 1; opt: root.opts[13]; index: 13; mod-target: 9; changed(v) => { root.set-opt(13, v); } }
+                            if root.shows-param(root.mode, 11): OptSlider { row: 6; col: 0; opt: root.opts[11]; index: 11; mod-target: -1; changed(v) => { root.set-opt(11, v); } }
+                        }
+                        if root.mode == 9: HorizontalLayout {
+                            height: 24px;
+                            WavePicker {
+                                width: 126px; height: 24px;
+                                hint: "Choose the oscillator waveform; scroll to step through shapes";
+                                paths: root.wave-paths; names: root.wave-names; current: root.osc-wave;
+                                selected(i) => { root.set-osc-wave(i); }
+                                opened(x, y) => { root.wave-menu-target = 0; root.wave-menu-x = x; root.wave-menu-y = y; }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                        }
+                        // Markov transition bias packs four 2-bit fields: rest, repeat, role and novelty.
+                        if root.mode == 8: HorizontalLayout {
+                            height: 27px; spacing: 5px;
+                            OptSlider {
+                                width: 170px; index: 41;
+                                hint: "Markov bias: rest, repeat, role-compatible movement and novelty (2 bits each)";
+                                opt: { label: "Transition bias", min: 0, max: 255, value: root.markov-bias, text: "\{Math.round(root.markov-bias)}", step: 1, number: "\{Math.round(root.markov-bias)}", scale: 1 };
+                                changed(v) => { root.set-markov-bias(v); }
+                            }
+                            Text { horizontal-stretch: 1; text: "rest · repeat · role · novelty"; color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
+                        }
+                        // Acid controls stay in the generator column, below the shared option rows.
+                        if root.mode >= 14: Rectangle { height: 4px; }
+                        if root.mode >= 14: HorizontalLayout {
+                            height: 27px; spacing: 5px;
+                            Text { text: "ACID"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; vertical-alignment: center; }
+                            OptSlider { horizontal-stretch: 1; opt: root.opts[15]; index: 15; mod-target: 14; changed(v) => { root.set-opt(15, v); } }
+                            OptSlider { horizontal-stretch: 1; opt: root.opts[16]; index: 16; mod-target: 15; changed(v) => { root.set-opt(16, v); } }
+                            OptSlider { horizontal-stretch: 1; opt: root.opts[17]; index: 17; mod-target: 16; changed(v) => { root.set-opt(17, v); } }
+                        }
+                    }
+                }
+                // Tuning is anchored at the foot of the rack so it aligns with the phase field.
+                Rectangle { height: 1px; background: Theme.border; }
+                Rectangle { height: 4px; }
+                // Pitch and bend: note-name root, a wide scale chip, conditional EDO, octave,
+                // the NTS toggle and its matching pitch-bend range.
                 HorizontalLayout {
                     height: 28px; spacing: 5px;
-                    tuning-root := NumBox { horizontal-stretch: 1; height: 28px; label: "ROOT"; hint: "Root pitch class, 0 = C"; value: root.root-pc; minimum: 0; maximum: 11; step: 1; mod-target: 17; changed(v) => { root.set-opt(18, v); } }
+                    tuning-root := NumBox { width: 62px; height: 28px; compact: true; label: "ROOT"; display: root.root-name(root.root-pc); hint: "Root pitch class: C = 0, C# = 1, …; scroll to step, click to type"; value: root.root-pc; minimum: 0; maximum: 11; step: 1; mod-target: 17; changed(v) => { root.set-opt(18, v); } }
                     // The chip shows the current scale and opens a dropdown under itself.
-                    scale-chip := TuningChip { horizontal-stretch: 1; label: root.edo-active ? "" : "SCALE"; hint: "Choose a scale or tuning table"; value: root.tuning-name + "  ▾"; centered: true; active: root.tuning-open; wheel-cycles: false; cycled => { root.tuning-open = !root.tuning-open; root.rate-menu-open = false; root.settings-open = false; root.mode-menu-open = false; } }
-                    // EDO applies to Equal (EDO) only. It sits beside the scale chip and collapses
-                    // to zero width when inactive, so `text-focused` can still see its editor.
+                    scale-chip := TuningChip { horizontal-stretch: 1; min-width: 140px; height: 28px; label: "SCALE"; hint: "Choose a scale or tuning table"; value: root.tuning-name + "  ▾"; active: root.tuning-open; wheel-cycles: false; cycled => { root.tuning-open = !root.tuning-open; root.rate-menu-open = false; root.settings-open = false; root.mode-menu-open = false; } }
+                    // EDO applies to Equal (EDO) only and leaves the row when inactive.
                     edo-row := NumBox {
                         visible: root.edo-active;
-                        horizontal-stretch: 1; min-width: 0px;
-                        max-width: root.edo-active ? 1000px : 0px;
-                        height: 28px; label: "EDO"; hint: "Equal divisions per octave, used by the Equal (EDO) table"; value: root.edo;
+                        width: 54px; height: 28px; compact: true; label: "EDO"; hint: "Equal divisions per octave, used by the Equal (EDO) table"; value: root.edo;
                         minimum: 1; maximum: 72; step: 1; mod-target: 20;
                         changed(v) => { root.set-opt(21, v); }
                     }
-                    tuning-oct := NumBox { horizontal-stretch: 1; height: 28px; label: "OCT"; hint: "Octave span used by the generator"; value: root.octaves; minimum: 1; maximum: 6; step: 1; mod-target: 18; changed(v) => { root.set-opt(19, v); } }
-                    TuningChip { horizontal-stretch: 1; label: "NTS"; hint: "Send non-12-TET pitch as MIDI pitch bend"; value: root.nts-on ? "BEND" : "OFF"; active: root.nts-on; cycled => { root.toggle-nts(); } }
+                    tuning-oct := NumBox { width: 56px; height: 28px; compact: true; label: "OCT"; hint: "Octave span used by the generator"; value: root.octaves; minimum: 1; maximum: 6; step: 1; mod-target: 18; changed(v) => { root.set-opt(19, v); } }
+                    TuningChip { width: 66px; height: 28px; label: "NTS"; hint: "Send non-12-TET pitch as MIDI pitch bend"; value: root.nts-on ? "ON" : "OFF"; active: root.nts-on; cycled => { root.toggle-nts(); } }
+                    tuning-bend := NumBox { width: 62px; height: 28px; compact: true; label: "BEND"; display: "±\{Math.round(root.bend-range)}"; hint: "Pitch-bend range announced over RPN 0, 1–24 semitones"; value: root.bend-range; minimum: 1; maximum: 24; step: 1; changed(v) => { root.set-opt(25, v); } }
                 }
             }
         }
+        // Function strip: transform, edit history, view and zoom, above the roll.
+        HorizontalLayout {
+            height: 24px; spacing: 4px;
+            ToolKey { key-width: 62px; path: "M1 4 H8 M5 1.5 L8 4 L5 6.5 M11 8 H4 M7 5.5 L4 8 L7 10.5"; hint: "INVERT — Swap every generated hit with a rest"; active: root.invert-on; clicked => { root.toggle-invert(); } }
+            ToolKey { key-width: 62px; path: "M6 1 V11 M2 3.5 L5 6 L2 8.5 Z M10 3.5 L7 6 L10 8.5 Z"; hint: "MIRROR — Reverse the generated steps after rotation"; active: root.mirror-on; clicked => { root.toggle-mirror(); } }
+            Rectangle {
+                width: 104px; height: 24px;
+                background: edit-menu-touch.has-hover ? Theme.control-hover : Theme.control;
+                border-width: 1px; border-color: root.view-mode == 1 && root.edit-mode != 0 ? Theme.c1 : Theme.border;
+                Path { x: 7px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M2 10 L2.8 7.2 L8 2 L10 4 L4.8 9.2 Z M7 3 L9 5"; fill: transparent; stroke: root.view-mode == 1 && root.edit-mode != 0 ? Theme.c1 : Theme.text-muted; stroke-width: 1.1px; }
+                Text { x: 24px; width: parent.width - 44px; height: parent.height; text: root.view-mode == 0 ? "EDIT" : root.edit-mode-names[root.edit-mode]; color: root.view-mode == 1 ? Theme.text : Theme.text-muted; font-size: Type.label; letter-spacing: 1px; vertical-alignment: center; overflow: elide; }
+                Path { x: parent.width - 14px; y: 10px; width: 5px; height: 4px; viewbox-width: 5; viewbox-height: 4; commands: "M0.5 0.5 L2.5 2.5 L4.5 0.5"; fill: transparent; stroke: Theme.text-muted; stroke-width: 1px; }
+                edit-menu-touch := TipTouch { width: parent.width; height: parent.height; hint: "EDIT — Choose what clicking a roll step edits";
+                    clicked => {
+                        root.view-mode = 1;
+                        if (root.edit-mode == 0) { root.edit-mode = 1; }
+                        root.ensure-loop-zoom();
+                        root.edit-menu-open = !root.edit-menu-open;
+                        if (root.edit-menu-open) {
+                            root.edit-menu-x = edit-menu-touch.absolute-position.x;
+                            root.edit-menu-y = edit-menu-touch.absolute-position.y + edit-menu-touch.height + 2px;
+                            root.mode-menu-open = false;
+                            root.scope-menu-open = false;
+                            root.rate-menu-open = false;
+                            root.wave-menu-target = -1;
+                            nav.focus();
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                width: 60px; height: 24px;
+                background: root.view-mode == 0 ? Theme.c1 : (history-view-touch.has-hover ? Theme.control-hover : Theme.control);
+                border-width: 1px; border-color: root.view-mode == 0 ? Theme.c1 : Theme.border;
+                Text { width: parent.width; height: parent.height; text: "HISTORY"; color: root.view-mode == 0 ? Theme.on-accent : Theme.text; font-size: Type.caption; letter-spacing: 0.8px; horizontal-alignment: center; vertical-alignment: center; }
+                history-view-touch := TipTouch { hint: "Return to the read-only history of emitted notes"; clicked => { root.view-mode = 0; root.edit-menu-open = false; } }
+            }
+            ToolKey { key-width: 44px; path: "M3 2.5 L1 4.5 L3 6.5 M1 4.5 H10"; hint: "UNDO — Undo the last roll edit"; clicked => { root.undo-edit(); } }
+            ToolKey { key-width: 44px; path: "M9 2.5 L11 4.5 L9 6.5 M11 4.5 H2"; hint: "REDO — Redo the last undone roll edit"; clicked => { root.redo-edit(); } }
+            ToolKey { key-width: 54px; path: "M2.5 8.5 L7 4 L10 7 L5.5 11.5 H2.5 Z M1 11 H9"; hint: "CLR ALL — Clear all manual roll edits in this pattern"; clicked => { root.clear-edits(); } }
+            if root.view-mode == 1 && root.edit-mode == 7: Rectangle {
+                width: 64px; height: 24px; background: Theme.control;
+                Text { width: parent.width; height: parent.height; text: "SNAP " + (root.gate-snap-index == 0 ? "1/4" : (root.gate-snap-index == 1 ? "1/2" : (root.gate-snap-index == 2 ? "3/4" : "1"))); color: Theme.text; font-size: Type.label; horizontal-alignment: center; vertical-alignment: center; }
+                gate-snap-touch := TipTouch { width: parent.width; height: parent.height; hint: "Gate snap: click to cycle 1/4, 1/2, 3/4 or 1 step"; clicked => { root.gate-snap-index = Math.mod(root.gate-snap-index + 1, 4); } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            ToolKey { key-width: 24px; path: "M2 6 H10"; hint: root.view-mode == 0 ? "Zoom the history out" : "Zoom the roll out"; clicked => { if (root.view-mode == 0) { root.zoom-history(0.8); } else { root.zoom-loop(0.8); } } }
+            ToolKey { key-width: 24px; path: "M2 6 H10 M6 2 V10"; hint: root.view-mode == 0 ? "Zoom the history in" : "Zoom the roll in"; clicked => { if (root.view-mode == 0) { root.zoom-history(1.25); } else { root.zoom-loop(1.25); } } }
+            ToolKey { key-width: 36px; path: "M1 4 V1 H4 M8 1 H11 V4 M11 8 V11 H8 M4 11 H1 V8"; hint: "FIT — Fit the whole view"; clicked => { if (root.view-mode == 0) { root.fit-history(); } else { root.fit-loop(); } } }
+            if root.view-mode == 1: ToolKey { key-width: 28px; path: "M1 2 H11 M1 10 H11 M6 4 V7 M4.5 5.5 L6 7 L7.5 5.5"; hint: "V− — Make roll pitch rows shorter"; clicked => { root.zoom-loop-y(0.8); } }
+            if root.view-mode == 1: ToolKey { key-width: 28px; path: "M1 2 H11 M1 10 H11 M6 7 V4 M4.5 5.5 L6 4 L7.5 5.5"; hint: "V+ — Make roll pitch rows taller"; clicked => { root.zoom-loop-y(1.25); } }
+            Rectangle {
+                width: 86px; height: 24px; background: Theme.control; border-width: 1px; border-color: Theme.border;
+                HorizontalLayout { padding-left: 8px; padding-right: 4px; spacing: 6px;
+                    Text { text: "FOLLOW"; color: root.loop-follow ? Theme.text : Theme.text-muted; font-size: Type.label; letter-spacing: 0.8px; vertical-alignment: center; }
+                    Rectangle {
+                        width: 22px; height: 24px; background: transparent;
+                        Rectangle {
+                            y: 7px; width: 22px; height: 10px; background: Theme.bg1; border-width: 1px; border-color: Theme.border;
+                            Rectangle { x: root.loop-follow ? 12px : 1px; y: 1px; width: 8px; height: 8px; background: root.loop-follow ? Theme.c1 : Theme.text-muted; }
+                        }
+                    }
+                }
+                follow-touch := TipTouch { width: parent.width; height: parent.height; hint: "Keep the played step in view"; clicked => { root.loop-follow = !root.loop-follow; } }
+            }
+        }
+        Rectangle { height: 4px; }
         Rectangle {
-            min-height: 187px; max-height: 460px; vertical-stretch: 1; border-radius: 4px;
-            background: Theme.surface; border-width: 1px; border-color: Theme.border;
+            min-height: 150px; vertical-stretch: 1; border-radius: 0px;
+            background: Theme.surface.with-alpha(0.55);
             clip: true;
             property <bool> roll-hover: history-touch.has-hover;
             changed roll-hover => {
@@ -1700,69 +2084,87 @@ export component AppWindow inherits Window {
                     root.xray-hover(-1);
                 }
             }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-bg; fill: Theme.cell-off.with-alpha(0.55); }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-bg-bars; fill: Theme.hi.with-alpha(0.055); }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-grid-steps; fill: transparent; stroke: Theme.text-muted.with-alpha(0.18); stroke-width: 0.5px / root.history-zoom-x; }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-grid-beats; fill: transparent; stroke: Theme.text-muted.with-alpha(0.34); stroke-width: 0.65px / root.history-zoom-x; }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-grid-bars; fill: transparent; stroke: Theme.text-muted.with-alpha(0.62); stroke-width: 0.95px / root.history-zoom-x; }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-grid; fill: transparent; stroke: Theme.text-muted.with-alpha(0.22); stroke-width: 0.6px / root.history-zoom-x; }
+            // The keyboard gutter keeps every semitone row readable beside the roll and history.
+            PianoKeys { x: 0px; y: 0px; width: 54px; height: parent.height; visible: root.view-mode == 0; lo: root.history-lo; hi: root.history-hi; vb-y: root.history-vb-y; vb-h: root.history-vb-h; }
+            PianoKeys { x: 0px; y: 0px; width: 54px; height: parent.height; visible: root.view-mode == 1; lo: root.loop-lo; hi: root.loop-hi; vb-y: root.loop-vb-y; vb-h: root.loop-vb-h; }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-bg; fill: Theme.cell-off.with-alpha(0.55); }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-bg-bars; fill: Theme.hi.with-alpha(0.055); }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-grid-steps; fill: transparent; stroke: Theme.text-muted.with-alpha(0.18); stroke-width: 0.5px / root.history-zoom-x; }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-grid-beats; fill: transparent; stroke: Theme.text-muted.with-alpha(0.34); stroke-width: 0.65px / root.history-zoom-x; }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-grid-bars; fill: transparent; stroke: Theme.text-muted.with-alpha(0.62); stroke-width: 0.95px / root.history-zoom-x; }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-grid; fill: transparent; stroke: Theme.text-muted.with-alpha(0.22); stroke-width: 0.6px / root.history-zoom-x; }
             // Velocity layers: width = gate/length, brightness = velocity/accent.
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-notes; fill: Theme.c1.with-alpha(0.80); }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-notes-mid; fill: Theme.c1.with-alpha(0.90); }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-notes-hard; fill: Theme.c1; }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-notes; fill: Theme.c1.with-alpha(0.80); }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-notes-mid; fill: Theme.c1.with-alpha(0.90); }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-notes-hard; fill: Theme.c1; }
             // Outline-only so the recorded notes stay readable underneath.
-            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-pattern; fill: transparent; stroke: Theme.c3.with-alpha(0.9); stroke-width: 1px / root.history-zoom-x; }
-            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-pattern-slides; fill: transparent; stroke: Theme.c2.with-alpha(0.85); stroke-width: 1.2px / root.history-zoom-x; }
+            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-pattern; fill: transparent; stroke: Theme.c3.with-alpha(0.9); stroke-width: 1px / root.history-zoom-x; }
+            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-pattern-slides; fill: transparent; stroke: Theme.c2.with-alpha(0.85); stroke-width: 1.2px / root.history-zoom-x; }
             // A thin orange tick marks a note whose pitch was drawn by hand.
-            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-pattern-edited; fill: Theme.hi; }
-            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-probe; fill: Theme.hi.with-alpha(0.22); stroke: Theme.hi; stroke-width: 1.5px / root.history-zoom-x; }
-            // Pitch ruler in the gutter below the edit buttons. Labels follow the viewbox so they
-            // stay attached to their octave line while the roll is zoomed or panned.
-            for i in root.history-ruler.length: Text {
-                x: 4px; width: 50px; height: 10px;
-                y: ((root.history-hi - 1 - (root.history-lo + i * 12) + 0.5)
-                    * (200.0 / Math.max(root.history-hi - root.history-lo, 1))
-                    - root.history-vb-y) / Math.max(root.history-vb-h, 1.0) * parent.height - 10px;
-                visible: self.y >= 82px && self.y <= parent.height - 10px;
-                text: root.history-ruler[i];
-                color: Theme.text-muted; font-size: Type.dense;
-                horizontal-alignment: right; vertical-alignment: center;
-            }
+            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-pattern-edited; fill: Theme.hi; }
+            Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; visible: root.view-mode == 0; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; fit: fill; commands: root.history-probe; fill: Theme.hi.with-alpha(0.22); stroke: Theme.hi; stroke-width: 1.5px / root.history-zoom-x; }
+            // LOOP: one left-to-right pass. Hairline grid, ink events, red playhead/cursor.
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-bg; fill: Theme.cell-off.with-alpha(0.60); }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-bg-bars; fill: Theme.text.with-alpha(0.025); }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-grid-steps; fill: transparent; stroke: Theme.text-muted.with-alpha(0.16); stroke-width: 0.5px / root.loop-zoom-x; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-grid-beats; fill: transparent; stroke: Theme.text-muted.with-alpha(0.30); stroke-width: 0.65px / root.loop-zoom-x; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-grid-bars; fill: transparent; stroke: Theme.text-muted.with-alpha(0.58); stroke-width: 0.95px / root.loop-zoom-x; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-grid; fill: transparent; stroke: Theme.text-muted.with-alpha(0.30); stroke-width: 0.6px / root.loop-zoom-x; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-notes-p0; fill: Theme.c1.with-alpha(0.28); }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-notes-p1; fill: Theme.c1.with-alpha(0.42); }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-notes-p2; fill: Theme.c1.with-alpha(0.62); }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-notes-p3; fill: Theme.c1.with-alpha(0.88); }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-slides; fill: transparent; stroke: Theme.c2.with-alpha(0.85); stroke-width: 1px / root.loop-zoom-x; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-edited; fill: transparent; stroke: Theme.hi.with-alpha(0.75); stroke-width: 1px / root.loop-zoom-x; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-marks-on; fill: Theme.c1; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-marks-off; fill: Theme.hi; }
+            if root.view-mode == 1: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.loop-vb-x; viewbox-y: root.loop-vb-y; viewbox-width: root.loop-vb-w; viewbox-height: root.loop-vb-h; fit: fill; commands: root.loop-manual; fill: Theme.hi; }
+            // Pitch is read from the piano-key gutter, which follows the same viewbox.
             // Playhead at the newest edge ("now"). It leaves the frame once the view is panned
             // back through the history.
             Rectangle {
-                visible: root.playhead-x >= 0.0 && root.playhead-x <= 1.0;
+                visible: root.view-mode == 0 && root.playhead-x >= 0.0 && root.playhead-x <= 1.0;
                 x: 58px + root.playhead-x * (parent.width - 62px) - 1px;
                 y: 0px; width: 2px; height: parent.height;
                 background: Theme.hi.with-alpha(0.85);
             }
             Path {
-                visible: root.playhead-x >= 0.0 && root.playhead-x <= 1.0;
+                visible: root.view-mode == 0 && root.playhead-x >= 0.0 && root.playhead-x <= 1.0;
                 x: 58px + root.playhead-x * (parent.width - 62px) - 3px;
                 y: 0px; width: 6px; height: 5px;
                 commands: "M0 0 L6 0 L3 5 Z";
                 fill: Theme.hi;
             }
+            // Loop playhead and keyboard cursor.
+            Rectangle {
+                property <float> xvb: (Math.max(0, root.current-step) + 0.5) * root.loop-cell-w;
+                visible: root.view-mode == 1 && root.current-step >= 0 && self.xvb >= root.loop-vb-x && self.xvb <= root.loop-vb-x + root.loop-vb-w;
+                x: 58px + (self.xvb - root.loop-vb-x) / Math.max(root.loop-vb-w, 1.0) * (parent.width - 62px) - 1px;
+                y: 0px; width: 2px; height: parent.height;
+                background: Theme.hi.with-alpha(0.85);
+            }
+            Rectangle {
+                property <float> xvb: root.loop-cursor-step * root.loop-cell-w;
+                property <float> yvb: (root.loop-hi - 1 - root.loop-cursor-note) * root.loop-row-h;
+                visible: root.view-mode == 1 && root.loop-cursor-visible
+                    && self.xvb >= root.loop-vb-x && self.xvb + root.loop-cell-w <= root.loop-vb-x + root.loop-vb-w
+                    && self.yvb >= root.loop-vb-y && self.yvb + root.loop-row-h <= root.loop-vb-y + root.loop-vb-h;
+                x: 58px + (self.xvb - root.loop-vb-x) / Math.max(root.loop-vb-w, 1.0) * (parent.width - 62px);
+                y: (self.yvb - root.loop-vb-y) / Math.max(root.loop-vb-h, 1.0) * parent.height;
+                width: root.loop-cell-w / Math.max(root.loop-vb-w, 1.0) * (parent.width - 62px);
+                height: root.loop-row-h / Math.max(root.loop-vb-h, 1.0) * parent.height;
+                border-width: 2px; border-color: Theme.hi; background: transparent;
+            }
             history-touch := TipTouch {
-                // Leave a 14px gutter for the vertical scrollbar: its drag must never compete
-                // with the note editor, especially in NOTES/ADV edit mode.
+                // HISTORY is read-only. The loop editor lives in the other view.
                 x: 58px; y: 0px; width: parent.width - 76px; height: parent.height;
-                hint: root.edit-mode == 7
-                    ? "Click to place a note; drag vertically to transpose; right-click for a rest"
-                    : (root.edit-mode == 1
-                        ? "Click a step to toggle hit; drag horizontally to set its gate"
-                        : (root.edit-mode > 1
-                            ? "Click a step column to apply the selected attribute"
-                            : (root.history-running
-                                ? "Live: the roll follows the clock automatically; press EDIT to freeze it"
-                                : "Clock stopped: drag to inspect; press EDIT to change steps")));
+                visible: root.view-mode == 0;
+                hint: root.history-running
+                    ? "History: follows the clock; press EDIT to open the loop editor"
+                    : "History: drag to inspect; press EDIT to open the loop editor";
                 pointer-event(e) => {
-                    // The touch area leaves a 14px right gutter for the scrollbar; the paths do
-                    // not. Use the path width so note hit-testing lines up with the drawn notes.
                     let sx = history-touch.mouse-x / Math.max(history-touch.width + 14px, 1px);
                     let cx = (root.history-vb-x + sx * root.history-vb-w) / 800.0;
-                    let sy = history-touch.mouse-y / Math.max(history-touch.height, 1px);
-                    let cy = (root.history-vb-y + sy * root.history-vb-h) / 200.0;
                     if (e.kind == PointerEventKind.move) {
                         let phase = Math.max(0.0, Math.min(1.0, cx));
                         let step = Math.max(0, Math.min(Math.floor(root.steps) - 1,
@@ -1770,94 +2172,43 @@ export component AppWindow inherits Window {
                         root.hover-step = step;
                         root.xray-hover(step);
                     }
-                    if (root.edit-mode == 7) {
-                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && history-touch.mouse-y > 30px) {
-                            root.pitch-press = true;
-                            root.edit-note(cx, cy, 0);
-                        } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right && history-touch.mouse-y > 30px) {
-                            root.edit-note(cx, cy, 3);
-                        } else if (e.kind == PointerEventKind.move && root.pitch-press) {
-                            root.edit-note(cx, cy, 1);
-                        } else if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && root.pitch-press) {
-                            root.edit-note(cx, cy, 2);
-                            root.pitch-press = false;
+                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !root.history-running) {
+                        root.history-pan-drag = true;
+                        root.history-pan-axis = 1;
+                        root.history-pan-start = root.history-pan-x;
+                        root.history-pan-mouse = history-touch.mouse-x;
+                    } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                        root.history-pan-drag = true;
+                        root.history-pan-axis = 2;
+                        root.history-pan-y-start = root.history-pan-y;
+                        root.history-pan-mouse-y = history-touch.mouse-y;
+                    } else if (e.kind == PointerEventKind.move && root.history-pan-drag) {
+                        if (root.history-pan-axis == 1) {
+                            let dx = (history-touch.mouse-x - root.history-pan-mouse) / Math.max(history-touch.width, 1px);
+                            root.history-pan-x = Math.max(0.0, Math.min(1.0, root.history-pan-start + dx));
+                        } else if (root.history-pan-axis == 2) {
+                            let dy = (history-touch.mouse-y - root.history-pan-mouse-y) / Math.max(history-touch.height, 1px);
+                            root.history-pan-y = Math.max(0.0, Math.min(1.0, root.history-pan-y-start + dy));
                         }
-                    } else if (root.edit-mode == 1) {
-                        // One mode: tap toggles the hit, a horizontal drag resizes the length.
-                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && history-touch.mouse-y > 30px) {
-                            root.notes-press = true;
-                            root.notes-dragging = false;
-                            root.notes-start-x = history-touch.mouse-x;
-                            root.notes-cx = cx;
-                        } else if (e.kind == PointerEventKind.move && root.notes-press) {
-                            if (Math.abs(history-touch.mouse-x - root.notes-start-x) > 6px) {
-                                if (!root.notes-dragging) {
-                                    root.notes-dragging = true;
-                                    root.history-gate-dragging = true;
-                                    root.edit-gate(cx, root.gate-snap-unit(), 0);
-                                } else {
-                                    root.edit-gate(cx, root.gate-snap-unit(), 1);
-                                }
-                            }
-                        } else if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && root.notes-press) {
-                            if (root.notes-dragging) {
-                                root.edit-gate(cx, root.gate-snap-unit(), 2);
-                            } else {
-                                root.edit-overlay(root.notes-cx, 1);
-                            }
-                            root.notes-press = false;
-                            root.notes-dragging = false;
-                            root.history-gate-dragging = false;
-                        }
-                    } else if (root.edit-mode > 1) {
-                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && history-touch.mouse-y > 30px) {
-                            root.edit-overlay(cx, root.edit-mode);
-                        }
-                    } else {
-                        // No edit mode: pan only while the clock is stopped. While running, the
-                        // roll follows automatically and ignores horizontal drags.
-                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !root.history-running) {
-                            root.history-pan-drag = true;
-                            root.history-pan-axis = 1;
-                            root.history-pan-start = root.history-pan-x;
-                            root.history-pan-mouse = history-touch.mouse-x;
-                        } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
-                            root.history-pan-drag = true;
-                            root.history-pan-axis = 2;
-                            root.history-pan-y-start = root.history-pan-y;
-                            root.history-pan-mouse-y = history-touch.mouse-y;
-                        } else if (e.kind == PointerEventKind.move && root.history-pan-drag) {
-                            if (root.history-pan-axis == 1) {
-                                let dx = (history-touch.mouse-x - root.history-pan-mouse) / Math.max(history-touch.width, 1px);
-                                root.history-pan-x = Math.max(0.0, Math.min(1.0, root.history-pan-start + dx));
-                            } else if (root.history-pan-axis == 2) {
-                                let dy = (history-touch.mouse-y - root.history-pan-mouse-y) / Math.max(history-touch.height, 1px);
-                                root.history-pan-y = Math.max(0.0, Math.min(1.0, root.history-pan-y-start + dy));
-                            }
-                        } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
-                            root.history-pan-drag = false;
-                            root.history-pan-axis = 0;
-                        }
+                    } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                        root.history-pan-drag = false;
+                        root.history-pan-axis = 0;
                     }
                 }
                 scroll-event(e) => {
-                    // Wheel scrolls vertically; Alt (or Shift) turns it into horizontal panning.
-                    // Trackpads that already report delta-x pan horizontally without a modifier.
                     if ((e.modifiers.alt || e.modifiers.shift) && (e.delta-x != 0px || e.delta-y != 0px)) {
                         let d = e.delta-x != 0px ? e.delta-x : e.delta-y;
-                        if (root.history-zoom-x > 1.0 && !root.history-running && root.edit-mode == 0) {
+                        if (root.history-zoom-x > 1.0 && !root.history-running) {
                             root.history-pan-x = Math.max(0.0, Math.min(1.0, root.history-pan-x + (d > 0px ? 0.04 : -0.04)));
                             accept
                         } else if (root.history-zoom-y > 1.0) {
-                            // Horizontal panning is locked while editing; Alt+wheel should still
-                            // be useful, so fall back to the vertical viewport.
                             root.history-pan-y = Math.max(0.0, Math.min(1.0, root.history-pan-y + (d < 0px ? 0.04 : -0.04)));
                             accept
                         } else {
                             reject
                         }
                     } else if (e.delta-x != 0px) {
-                        if (root.history-zoom-x > 1.0 && !root.history-running && root.edit-mode == 0) {
+                        if (root.history-zoom-x > 1.0 && !root.history-running) {
                             root.history-pan-x = Math.max(0.0, Math.min(1.0, root.history-pan-x + (e.delta-x > 0px ? 0.04 : -0.04)));
                             accept
                         } else {
@@ -1875,157 +2226,101 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            // Edit toolbar sits above the roll, so it never consumes layout height.
-            if root.edit-mode == 0: Rectangle {
-                x: 8px; y: 8px; width: 50px; height: 24px; border-radius: 3px;
-                background: edit-open-touch.has-hover ? Theme.c2 : Theme.control.with-alpha(0.92);
-                border-width: 1px; border-color: Theme.border;
-                Text { width: parent.width; height: parent.height; text: "EDIT"; color: edit-open-touch.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                edit-open-touch := TipTouch {
-                    hint: "Tap a step to toggle a hit, drag to resize its gate; ADV shows probability, accent, ratchet and timing";
-                    clicked => { root.edit-advanced = false; root.edit-mode = 1; }
+            // LOOP pointer input: left applies the active mode, right rests a note.
+            loop-touch := TipTouch {
+                x: 58px; y: 0px; width: parent.width - 76px; height: parent.height;
+                visible: root.view-mode == 1;
+                hint: root.edit-mode == 0
+                    ? "LOOP: choose EDIT to change notes, or drag to pan"
+                    : (root.edit-mode == 8
+                        ? "PITCH: click to place a note; drag vertically to transpose; right-click rests"
+                        : (root.edit-mode == 7
+                            ? "GATE: drag a note edge to set its length"
+                            : "Click a step to apply " + root.edit-mode-names[root.edit-mode]));
+                pointer-event(e) => {
+                    let sx = loop-touch.mouse-x / Math.max(loop-touch.width + 14px, 1px);
+                    let cx = (root.loop-vb-x + sx * root.loop-vb-w) / 800.0;
+                    let sy = loop-touch.mouse-y / Math.max(loop-touch.height, 1px);
+                    let cy = (root.loop-vb-y + sy * root.loop-vb-h) / 200.0;
+                    let step = Math.max(0, Math.min(Math.floor(root.steps) - 1, Math.floor(cx * root.steps)));
+                    let note = Math.max(0, Math.min(127, Math.floor(root.loop-hi - 1 - (cy * (root.loop-hi - root.loop-lo)))));
+                    if (e.kind == PointerEventKind.down) { nav.focus(); }
+                    if (e.kind == PointerEventKind.move && !root.loop-press) {
+                        root.hover-step = step;
+                        root.xray-hover(step);
+                    }
+                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                        if (root.edit-mode == 0) {
+                            root.loop-press = true;
+                            root.loop-scroll-drag-axis = 1;
+                            root.loop-scroll-drag-start = root.loop-pan-x;
+                            root.loop-scroll-drag-x = loop-touch.mouse-x;
+                        } else {
+                            root.loop-press = true;
+                            root.loop-cursor-step = step;
+                            root.loop-cursor-note = note;
+                            root.loop-cursor-visible = true;
+                            root.loop-cursor-moved(step, note);
+                            root.edit-loop(cx, cy, root.edit-mode, 0, root.gate-snap-unit());
+                        }
+                    } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right && root.edit-mode > 0) {
+                        root.edit-loop(cx, cy, root.edit-mode, 3, root.gate-snap-unit());
+                    } else if (e.kind == PointerEventKind.move && root.loop-press) {
+                        if (root.edit-mode == 0) {
+                            let dx = (loop-touch.mouse-x - root.loop-scroll-drag-x) / Math.max(loop-touch.width, 1px);
+                            root.loop-pan-x = Math.max(0.0, Math.min(1.0, root.loop-scroll-drag-start + dx));
+                            root.loop-follow = false;
+                        } else {
+                            root.edit-loop(cx, cy, root.edit-mode, 1, root.gate-snap-unit());
+                        }
+                    } else if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && root.loop-press) {
+                        if (root.edit-mode != 0) {
+                            root.edit-loop(cx, cy, root.edit-mode, 2, root.gate-snap-unit());
+                        }
+                        root.loop-press = false;
+                        root.loop-scroll-drag-axis = 0;
+                    }
                 }
-            }
-            // Performance edits sit under the EDIT button with the same compact button design.
-            Rectangle {
-                x: 8px; y: 36px; width: 50px; height: 24px; border-radius: 3px;
-                background: root.mirror-on ? Theme.c3 : (mirror-touch.has-hover ? Theme.control-hover : Theme.control.with-alpha(0.92));
-                border-width: 1px; border-color: Theme.border;
-                Text { width: parent.width; height: parent.height; text: "MIRROR"; color: root.mirror-on ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                mirror-touch := TipTouch { hint: "Mirror the finished line backwards"; clicked => { root.toggle-mirror(); } }
-            }
-            Rectangle {
-                x: 8px; y: 64px; width: 50px; height: 24px; border-radius: 3px;
-                background: root.invert-on ? Theme.c2 : (invert-touch.has-hover ? Theme.control-hover : Theme.control.with-alpha(0.92));
-                border-width: 1px; border-color: Theme.border;
-                Text { width: parent.width; height: parent.height; text: "INVERT"; color: root.invert-on ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                invert-touch := TipTouch { hint: "Invert every hit and rest in the finished line"; clicked => { root.toggle-invert(); } }
-            }
-            if root.edit-mode > 0: HorizontalLayout {
-                x: 8px; y: 6px; height: 22px; spacing: 3px;
-                Rectangle {
-                    width: 44px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 1 ? Theme.c1 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "NOTES"; color: root.edit-mode == 1 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    notes-edit := TipTouch { hint: "Tap to toggle a hit; drag to resize its gate"; clicked => { root.edit-mode = root.edit-mode == 1 ? 0 : 1; } }
-                }
-                Rectangle {
-                    width: 40px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 7 ? Theme.c2 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "PITCH"; color: root.edit-mode == 7 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    pitch-edit := TipTouch { hint: "Click to place a note; drag vertically to transpose; right-click for a rest"; clicked => { root.edit-mode = root.edit-mode == 7 ? 0 : 7; } }
-                }
-                Rectangle {
-                    width: 30px; height: 24px; border-radius: 3px;
-                    background: root.edit-advanced ? Theme.c2 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "ADV"; color: root.edit-advanced ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    adv-edit := TipTouch { hint: "Show probability, accent, ratchet, timing and clear modes"; clicked => { root.edit-advanced = !root.edit-advanced; } }
-                }
-                if root.edit-advanced: Rectangle {
-                    width: 34px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 2 ? Theme.c2 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "PROB"; color: root.edit-mode == 2 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    prob-edit := TipTouch { hint: "Cycle this step's hit probability"; clicked => { root.edit-mode = root.edit-mode == 2 ? 1 : 2; } }
-                }
-                if root.edit-advanced: Rectangle {
-                    width: 34px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 3 ? Theme.c3 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "ACC"; color: root.edit-mode == 3 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    acc-edit := TipTouch { hint: "Cycle this step's accent"; clicked => { root.edit-mode = root.edit-mode == 3 ? 1 : 3; } }
-                }
-                if root.edit-advanced: Rectangle {
-                    width: 30px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 5 ? Theme.c1 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "RAT"; color: root.edit-mode == 5 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    rat-edit := TipTouch { hint: "Cycle 1-4 ratchet substeps on this step"; clicked => { root.edit-mode = root.edit-mode == 5 ? 1 : 5; } }
-                }
-                if root.edit-advanced: Rectangle {
-                    width: 34px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 6 ? Theme.c3 : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "TIME"; color: root.edit-mode == 6 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    time-edit := TipTouch { hint: "Delay this step by 0, 1/8, 1/4 or 1/2 step"; clicked => { root.edit-mode = root.edit-mode == 6 ? 1 : 6; } }
-                }
-                if root.edit-advanced: Rectangle {
-                    width: 30px; height: 24px; border-radius: 3px;
-                    background: root.edit-mode == 4 ? Theme.hi : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "CLR"; color: root.edit-mode == 4 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    clr-edit := TipTouch { hint: "Clear every manual edit on this step"; clicked => { root.edit-mode = root.edit-mode == 4 ? 1 : 4; } }
-                }
-                Rectangle {
-                    width: 40px; height: 24px; border-radius: 3px;
-                    background: Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: root.gate-snap-index == 0 ? "1/4" : (root.gate-snap-index == 1 ? "1/2" : (root.gate-snap-index == 2 ? "3/4" : "1")); color: Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    gate-snap-edit := TipTouch { hint: "Gate snap: click to cycle 1/4, 1/2, 3/4 or 1 step"; clicked => { root.gate-snap-index = Math.mod(root.gate-snap-index + 1, 4); } }
-                }
-                Rectangle {
-                    width: 34px; height: 24px; border-radius: 3px;
-                    background: Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "UNDO"; color: Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    undo-edit := TipTouch { hint: "Undo the last step edit"; clicked => { root.undo-edit(); } }
-                }
-                Rectangle {
-                    width: 34px; height: 24px; border-radius: 3px;
-                    background: Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "REDO"; color: Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    redo-edit := TipTouch { hint: "Redo the last undone step edit"; clicked => { root.redo-edit(); } }
-                }
-                Rectangle {
-                    width: 48px; height: 24px; border-radius: 3px;
-                    background: Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "CLR ALL"; color: Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    all-edit := TipTouch { hint: "Clear every manual step edit"; clicked => { root.clear-edits(); } }
-                }
-            }
-            // Compact legend stays visible; hover text now lives in the bottom strip.
-            if root.edit-mode == 0: Rectangle {
-                x: 60px; y: 8px; width: parent.width - 190px; height: 22px;
-                border-radius: 3px; background: Theme.surface.with-alpha(0.88);
-                border-width: 1px; border-color: Theme.border;
-                Text { x: 8px; width: parent.width - 16px; height: parent.height; text: "MIDI HISTORY  ·  right → left  ·  \{root.history-range}  ·  width = gate · bright = velocity/accent · outline = slide"; color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
-            }
-            // Zoom / fit controls sit in the left gutter, below NOTE/MIRROR/INVERT.
-            HorizontalLayout {
-                x: 8px; y: parent.height - 34px; height: 24px; spacing: 3px;
-                Rectangle {
-                    width: 24px; height: 24px; border-radius: 3px;
-                    background: zoom-out-history.has-hover ? Theme.control-hover : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "−"; color: Theme.text; font-size: Type.glyph; horizontal-alignment: center; vertical-alignment: center; }
-                    zoom-out-history := TipTouch { hint: "Zoom the MIDI roll out"; clicked => { root.zoom-history(0.8); } }
-                }
-                Rectangle {
-                    width: 24px; height: 24px; border-radius: 3px;
-                    background: zoom-in-history.has-hover ? Theme.control-hover : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "+"; color: Theme.text; font-size: Type.glyph; horizontal-alignment: center; vertical-alignment: center; }
-                    zoom-in-history := TipTouch { hint: "Zoom the MIDI roll in"; clicked => { root.zoom-history(1.25); } }
-                }
-                Rectangle {
-                    width: 30px; height: 24px; border-radius: 3px;
-                    background: fit-history.has-hover ? Theme.control-hover : Theme.control.with-alpha(0.92);
-                    Text { width: parent.width; height: parent.height; text: "FIT"; color: Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                    fit-history := TipTouch { hint: "Fit the whole history window"; clicked => { root.fit-history(); } }
+                scroll-event(e) => {
+                    let d = e.delta-y;
+                    if ((e.modifiers.alt || e.modifiers.shift) && (e.delta-x != 0px || e.delta-y != 0px)) {
+                        let dx = e.delta-x != 0px ? e.delta-x : e.delta-y;
+                        root.loop-pan-x = Math.max(0.0, Math.min(1.0, root.loop-pan-x + (dx > 0px ? 0.04 : -0.04)));
+                        root.loop-follow = false;
+                        accept
+                    } else if (e.delta-y != 0px) {
+                        if (root.loop-zoom-y > 1.0) {
+                            root.loop-pan-y = Math.max(0.0, Math.min(1.0, root.loop-pan-y + (d < 0px ? 0.04 : -0.04)));
+                            accept
+                        } else {
+                            reject
+                        }
+                    } else {
+                        reject
+                    }
                 }
             }
             // Slim scrollbars: horizontal at the bottom, vertical on the right. The tracks are
             // wider than the visible 3px bar so they are easy to grab; drag either thumb or click
             // a track position to pan the roll.
             Rectangle {
-                visible: root.history-zoom-x > 1.0;
-                x: 58px; y: parent.height - 5px; width: parent.width - 96px; height: 3px; border-radius: 2px;
+                visible: root.view-mode == 0 && root.history-zoom-x > 1.0;
+                x: 58px; y: parent.height - 5px; width: parent.width - 96px; height: 3px; border-radius: 0px;
                 background: Theme.border.with-alpha(0.35);
                 Rectangle {
                     property <length> thumb-w: Math.min(parent.width, parent.width / root.history-zoom-x);
                     property <length> travel: Math.max(0px, parent.width - self.thumb-w);
-                    x: (root.history-running || root.history-editing) ? self.travel : self.travel * root.history-pan-x;
-                    width: self.thumb-w; height: parent.height; border-radius: 2px;
+                    x: root.history-running ? self.travel : self.travel * root.history-pan-x;
+                    width: self.thumb-w; height: parent.height; border-radius: 0px;
                     background: Theme.c1.with-alpha(0.65);
                 }
             }
             hscroll-touch := TouchArea {
-                visible: root.history-zoom-x > 1.0;
+                visible: root.view-mode == 0 && root.history-zoom-x > 1.0;
                 x: 58px; y: parent.height - 10px; width: parent.width - 96px; height: 12px;
                 scroll-event(e) => {
                     let d = e.delta-x != 0px ? e.delta-x : e.delta-y;
-                    if (d != 0px && !root.history-running && root.edit-mode == 0) {
+                    if (d != 0px && !root.history-running) {
                         root.history-pan-x = Math.max(0.0, Math.min(1.0, root.history-pan-x + (d > 0px ? 0.04 : -0.04)));
                         accept
                     } else {
@@ -2037,7 +2332,7 @@ export component AppWindow inherits Window {
                     let thumb-w = Math.min(track-w, track-w / Math.max(1.0, root.history-zoom-x));
                     let travel = Math.max(1px, track-w - thumb-w);
                     if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
-                        if (!root.history-running && root.edit-mode == 0) {
+                        if (!root.history-running) {
                             // Click anywhere on the track to centre the thumb there, then drag.
                             let target = hscroll-touch.mouse-x - thumb-w * 0.5;
                             root.history-pan-x = Math.max(0.0, Math.min(1.0, target / travel));
@@ -2054,19 +2349,19 @@ export component AppWindow inherits Window {
                 }
             }
             Rectangle {
-                visible: root.history-zoom-y > 1.0;
-                x: parent.width - 8px; y: 30px; width: 3px; height: parent.height - 40px; border-radius: 2px;
+                visible: root.view-mode == 0 && root.history-zoom-y > 1.0;
+                x: parent.width - 8px; y: 30px; width: 3px; height: parent.height - 40px; border-radius: 0px;
                 background: Theme.border.with-alpha(0.35);
                 Rectangle {
                     property <length> thumb-h: Math.min(parent.height, parent.height / root.history-zoom-y);
                     property <length> travel: Math.max(0px, parent.height - self.thumb-h);
                     y: self.travel * root.history-pan-y;
-                    height: self.thumb-h; width: parent.width; border-radius: 2px;
+                    height: self.thumb-h; width: parent.width; border-radius: 0px;
                     background: Theme.c1.with-alpha(0.65);
                 }
             }
             vscroll-touch := TouchArea {
-                visible: root.history-zoom-y > 1.0;
+                visible: root.view-mode == 0 && root.history-zoom-y > 1.0;
                 x: parent.width - 14px; y: 30px; width: 14px; height: parent.height - 40px;
                 scroll-event(e) => {
                     let d = e.delta-y != 0px ? e.delta-y : e.delta-x;
@@ -2097,54 +2392,196 @@ export component AppWindow inherits Window {
                 }
             }
 
-        }
-        HorizontalLayout {
-            height: 30px; padding-top: 5px; spacing: 5px;
-            HorizontalLayout {
-                spacing: 0px;
-                OptSlider { width: 168px; opt: root.opts[12]; index: 12; mod-target: 13; changed(v) => { root.set-opt(12, v); } }
-                scope-gear := Rectangle {
-                    width: 25px; height: 25px; border-radius: 4px;
-                    background: root.scope-menu-open ? Theme.c2 : (scope-touch.has-hover ? Theme.control-hover : Theme.control);
-                    Text { text: "⚙"; color: root.scope-menu-open ? Theme.on-accent : Theme.text; font-size: Type.glyph-small; horizontal-alignment: center; vertical-alignment: center; }
-                    scope-touch := TipTouch {
-                        hint: "Choose which groups RANDOMIZE may change";
-                        clicked => {
-                            root.scope-menu-open = !root.scope-menu-open;
-                            root.scope-menu-x = scope-gear.absolute-position.x + scope-gear.width - 160px;
-                            root.scope-menu-y = scope-gear.absolute-position.y - 118px;
-                        }
-                        scroll-event(e) => { reject }
+
+            // LOOP scrollbars: same slim language as the history band.
+            Rectangle {
+                visible: root.view-mode == 1 && root.loop-zoom-x > 1.0;
+                x: 58px; y: parent.height - 5px; width: parent.width - 96px; height: 3px; border-radius: 0px;
+                background: Theme.border.with-alpha(0.35);
+                Rectangle {
+                    property <length> thumb-w: Math.min(parent.width, parent.width / root.loop-zoom-x);
+                    property <length> travel: Math.max(0px, parent.width - self.thumb-w);
+                    x: self.travel * root.loop-pan-x;
+                    width: self.thumb-w; height: parent.height; border-radius: 0px;
+                    background: Theme.c1.with-alpha(0.65);
+                }
+            }
+            loop-hscroll := TouchArea {
+                visible: root.view-mode == 1 && root.loop-zoom-x > 1.0;
+                x: 58px; y: parent.height - 10px; width: parent.width - 96px; height: 12px;
+                pointer-event(e) => {
+                    let track-w = Math.max(1px, loop-hscroll.width);
+                    let thumb-w = Math.min(track-w, track-w / Math.max(1.0, root.loop-zoom-x));
+                    let travel = Math.max(1px, track-w - thumb-w);
+                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                        let target = loop-hscroll.mouse-x - thumb-w * 0.5;
+                        root.loop-pan-x = Math.max(0.0, Math.min(1.0, target / travel));
+                        root.loop-follow = false;
+                        root.loop-scroll-drag-axis = 1;
+                        root.loop-scroll-drag-start = root.loop-pan-x;
+                        root.loop-scroll-drag-x = loop-hscroll.mouse-x;
+                    } else if (e.kind == PointerEventKind.move && root.loop-scroll-drag-axis == 1) {
+                        let dx = loop-hscroll.mouse-x - root.loop-scroll-drag-x;
+                        root.loop-pan-x = Math.max(0.0, Math.min(1.0, root.loop-scroll-drag-start + dx / travel));
+                    } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                        if (root.loop-scroll-drag-axis == 1) { root.loop-scroll-drag-axis = 0; }
                     }
                 }
             }
-            OptSlider { width: 240px; opt: root.opts[10]; index: 10; mod-target: 12; changed(v) => { root.set-opt(10, v); } }
-            // Export lives with the history it exports; Settings keeps only the destination folder.
-            Rectangle { horizontal-stretch: 1; }
             Rectangle {
-                width: 100px; height: 24px; border-radius: 4px;
-                background: export-touch.has-hover ? Theme.c2 : Theme.control;
-                Text { text: "EXPORT MIDI"; color: export-touch.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
-                export-touch := TipTouch { hint: "Write the current loop to a MIDI file"; clicked => { root.export-midi(); } }
+                visible: root.view-mode == 1 && root.loop-zoom-y > 1.0;
+                x: parent.width - 8px; y: 30px; width: 3px; height: parent.height - 40px; border-radius: 0px;
+                background: Theme.border.with-alpha(0.35);
+                Rectangle {
+                    property <length> thumb-h: Math.min(parent.height, parent.height / root.loop-zoom-y);
+                    property <length> travel: Math.max(0px, parent.height - self.thumb-h);
+                    y: self.travel * root.loop-pan-y;
+                    height: self.thumb-h; width: parent.width; border-radius: 0px;
+                    background: Theme.c1.with-alpha(0.65);
+                }
+            }
+            loop-vscroll := TouchArea {
+                visible: root.view-mode == 1 && root.loop-zoom-y > 1.0;
+                x: parent.width - 14px; y: 30px; width: 14px; height: parent.height - 40px;
+                pointer-event(e) => {
+                    let track-h = Math.max(1px, loop-vscroll.height);
+                    let thumb-h = Math.min(track-h, track-h / Math.max(1.0, root.loop-zoom-y));
+                    let travel = Math.max(1px, track-h - thumb-h);
+                    if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                        let target = loop-vscroll.mouse-y - thumb-h * 0.5;
+                        root.loop-pan-y = Math.max(0.0, Math.min(1.0, target / travel));
+                        root.loop-scroll-drag-axis = 2;
+                        root.loop-scroll-drag-start = root.loop-pan-y;
+                        root.loop-scroll-drag-y = loop-vscroll.mouse-y;
+                    } else if (e.kind == PointerEventKind.move && root.loop-scroll-drag-axis == 2) {
+                        let dy = loop-vscroll.mouse-y - root.loop-scroll-drag-y;
+                        root.loop-pan-y = Math.max(0.0, Math.min(1.0, root.loop-scroll-drag-start + dy / travel));
+                    } else if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) {
+                        if (root.loop-scroll-drag-axis == 2) { root.loop-scroll-drag-axis = 0; }
+                    }
+                }
+            }
+
+        }
+        Rectangle { height: 1px; background: Theme.border; }
+        Rectangle { height: 6px; }
+        // Footer utility row: the same measured language and placement as the drum matrix.
+        Rectangle {
+            height: 34px;
+            background: Theme.c1.with-alpha(0.04);
+            HorizontalLayout {
+                height: parent.height;
+                padding-top: 3px; padding-bottom: 3px;
+                spacing: 4px; alignment: center;
+                OptSlider { width: 300px; index: 12; mod-target: 13; hint: "Randomize the enabled groups after this many loop lengths · 0 = off"; opt: root.opts[12]; changed(v) => { root.set-opt(12, v); } }
+                Rectangle {
+                    width: 24px; height: 24px;
+                    background: root.scope-menu-open ? Theme.c2 : (scope-touch.has-hover ? Theme.control-hover : Theme.control);
+                    Path { x: 6px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M1 3 H11 M1 6 H11 M1 9 H11 M4 2 V4 M8 5 V7 M3 8 V10"; fill: transparent; stroke: root.scope-menu-open ? Theme.on-accent : Theme.text; stroke-width: 1.1px; }
+                    scope-touch := TipTouch { hint: "Toggle this group for RANDOMIZE";
+                        clicked => {
+                            root.scope-menu-open = !root.scope-menu-open;
+                            if (root.scope-menu-open) {
+                                root.scope-menu-x = scope-touch.absolute-position.x + scope-touch.width - 160px;
+                                root.scope-menu-y = scope-touch.absolute-position.y - 118px;
+                            }
+                        }
+                    }
+                }
+                OptSlider { width: 320px; index: 10; mod-target: 12; hint: "Generate a new variation after this many loop lengths · 0 = off"; opt: root.opts[10]; changed(v) => { root.set-opt(10, v); } }
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 104px; height: 24px;
+                    background: export-touch.has-hover ? Theme.c1 : transparent;
+                    border-width: 1px; border-color: Theme.c1;
+                    Text { x: 9px; width: parent.width - 38px; height: parent.height; text: "EXPORT MIDI"; color: export-touch.has-hover ? Theme.on-accent : Theme.c1; font-size: Type.label; letter-spacing: 0.8px; vertical-alignment: center; }
+                    Rectangle { x: parent.width - 26px; y: 2px; width: 24px; height: 20px; background: export-touch.has-hover ? Theme.on-accent : Theme.c1; }
+                    Path { x: parent.width - 19px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M6 1 V7.5 M3.5 5 L6 7.5 L8.5 5 M1.5 9.5 V11 H10.5 V9.5"; fill: transparent; stroke: export-touch.has-hover ? Theme.c1 : Theme.on-accent; stroke-width: 1.1px; }
+                    export-touch := TipTouch { width: parent.width; height: parent.height; hint: "Write one loop as a Standard MIDI File"; clicked => { root.export-midi(); } }
+                }
             }
         }
-        // Thin status strip: hover descriptions and edit/export feedback live here. Keep the
-        // inset and alignment identical to nrum seq so both editors read the same.
+        // Thin status strip: hover descriptions and edit/export feedback live here.
         Rectangle {
-            height: 20px; border-radius: 3px;
+            height: 20px;
             background: Theme.surface.with-alpha(0.55);
-            border-width: 1px; border-color: Theme.border.with-alpha(0.7);
+            HorizontalLayout {
+                padding-left: 8px; padding-right: 8px; spacing: 8px;
+                Text {
+                    horizontal-stretch: 1; height: parent.height;
+                    text: HoverTip.text != ""
+                        ? HoverTip.text
+                        : (root.edit-status != ""
+                            ? root.edit-status
+                            : (root.export-status != ""
+                                ? root.export-status
+                                : (root.view-mode == 0
+                                    ? "SIGNAL / HISTORY · right → left · " + root.history-range + " · width = gate · bright = velocity/accent · outline = slide"
+                                    : "LOOP · left → right · " + root.loop-range + " · " + root.edit-mode-names[root.edit-mode] + " · width = gate · height = velocity · opacity = probability")));
+                    color: HoverTip.text != "" ? Theme.text : Theme.text-muted;
+                    font-size: Type.caption; letter-spacing: 0.4px; horizontal-alignment: left; vertical-alignment: center; overflow: elide;
+                }
+                Text {
+                    height: parent.height; vertical-alignment: center;
+                    text: "\{root.cells} STEPS · " + (Math.max(1, Math.ceil(root.cells / 16.0)) == 1 ? "1 BAR" : "\{Math.max(1, Math.ceil(root.cells / 16.0))} BARS");
+                    color: Theme.text-muted; font-size: Type.caption;
+                }
+                Rectangle { width: 1px; height: 10px; background: Theme.border; }
+                Rectangle {
+                    width: 14px; height: 14px; border-width: 1px; border-color: Theme.border;
+                    Text { width: parent.width; height: parent.height; text: "R"; color: Theme.text; font-size: Type.label; horizontal-alignment: center; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+
+    // Generator tick rail: the same display order as the grouped selector, top to bottom.
+    // It never takes focus; Tab and the banner keep the keyboard path.
+    Rectangle {
+        x: 0px; y: 0px; width: 34px; height: parent.height;
+        background: Theme.bg1;
+        Rectangle { x: 33px; y: 0px; width: 1px; height: parent.height; background: Theme.border; }
+        for i in root.mode-order.length: Rectangle {
+            y: i * 17px; width: parent.width; height: 17px;
+            background: root.mode-order[i] == root.mode ? Theme.c1 : transparent;
+            Rectangle { y: 0px; width: parent.width; height: 1px; background: root.mode-order[i] == root.mode ? transparent : Theme.border.with-alpha(0.35); }
             Text {
-                x: 8px; width: parent.width - 16px; height: parent.height;
-                text: HoverTip.text != ""
-                    ? HoverTip.text
-                    : (root.edit-status != ""
-                        ? root.edit-status
-                        : (root.export-status != ""
-                            ? root.export-status
-                            : "width = gate · brightness = velocity/accent · outline = slide · tap = hit, drag = gate"));
-                color: HoverTip.text != "" ? Theme.text : Theme.text-muted;
-                font-size: Type.caption; horizontal-alignment: left; vertical-alignment: center; overflow: elide;
+                width: parent.width; height: parent.height; text: root.two-digit(i);
+                color: root.mode-order[i] == root.mode ? Theme.on-accent : Theme.text-muted;
+                font-size: 7px; letter-spacing: 0.4px;
+                horizontal-alignment: center; vertical-alignment: center;
+            }
+        }
+        rail-touch := TouchArea {
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            clicked => {
+                let i = Math.floor(rail-touch.mouse-y / 17px);
+                if (i >= 0 && i < root.mode-order.length) { root.set-mode(root.mode-order[i]); }
+            }
+            moved => {
+                let i = Math.floor(rail-touch.mouse-y / 17px);
+                if (i >= 0 && i < root.mode-order.length) {
+                    HoverTip.text = "\{root.two-digit(i)} · \{root.mode-names[root.mode-order[i]]} · click to select · wheel steps";
+                    HoverTip.owner-x = rail-touch.absolute-position.x;
+                    HoverTip.owner-y = rail-touch.absolute-position.y;
+                } else {
+                    HoverTip.text = "";
+                }
+            }
+            // Wheel over the index steps through the generator list, so the whole list stays
+            // reachable without aiming at a 17px row.
+            scroll-event(e) => {
+                if (e.delta-y != 0px) {
+                    root.step-mode(e.delta-y > 0px ? -1 : 1);
+                    accept
+                } else {
+                    reject
+                }
+            }
+            changed has-hover => {
+                if (!rail-touch.has-hover && HoverTip.owner-x == rail-touch.absolute-position.x && HoverTip.owner-y == rail-touch.absolute-position.y) {
+                    HoverTip.text = "";
+                }
             }
         }
     }
@@ -2159,10 +2596,50 @@ export component AppWindow inherits Window {
     }
 
     // Mode and Scale dropdowns; a transparent catcher closes the open list on the next click.
-    if root.mode-menu-open || root.tuning-open || root.rate-menu-open || root.wave-menu-target >= 0 || root.scope-menu-open: Rectangle {
+    if root.mode-menu-open || root.tuning-open || root.rate-menu-open || root.wave-menu-target >= 0 || root.scope-menu-open || root.edit-menu-open: Rectangle {
         x: 0px; y: 0px; width: root.base-width; height: root.base-height;
-        background: #00000010;
-        TouchArea { clicked => { root.mode-menu-open = false; root.tuning-open = false; root.rate-menu-open = false; root.wave-menu-target = -1; root.scope-menu-open = false; } }
+        background: #00000066;
+        TouchArea { clicked => { root.mode-menu-open = false; root.tuning-open = false; root.rate-menu-open = false; root.wave-menu-target = -1; root.scope-menu-open = false; root.edit-menu-open = false; } }
+    }
+    // Edit-mode picker: one chip in the strip, a 3x3 grid of modes here. The transform and
+    // history actions live in the strip, as they do in nrum.
+    if root.edit-menu-open: Rectangle {
+        x: Math.min(root.edit-menu-x, root.base-width - 300px);
+        y: Math.min(root.edit-menu-y, root.base-height - 112px);
+        width: 292px; height: 104px;
+        border-radius: 0px; background: Theme.surface;
+        border-width: 1px; border-color: Theme.border;
+        drop-shadow-blur: 12px; drop-shadow-color: #00000055; drop-shadow-offset-y: 3px;
+        edit-focus := FocusScope {
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    root.edit-menu-open = false;
+                    nav.focus();
+                    return accept;
+                }
+                reject
+            }
+            GridLayout {
+                padding: 6px; spacing: 4px;
+                for i in 9: Rectangle {
+                    row: i / 3; col: Math.mod(i, 3);
+                    height: 28px; border-radius: 0px;
+                    background: i == root.edit-mode ? Theme.c2.with-alpha(0.35) : (edit-touch.has-hover ? Theme.control-hover : Theme.control);
+                    border-width: 1px; border-color: i == root.edit-mode ? Theme.c2 : Theme.border;
+                    Text {
+                        width: parent.width;
+                        text: root.edit-mode-names[i];
+                        color: i == root.edit-mode ? Theme.text : Theme.text-muted;
+                        font-size: Type.value; horizontal-alignment: center; vertical-alignment: center;
+                    }
+                    edit-touch := TipTouch {
+                        hint: "Select " + root.edit-mode-names[i] + " editing";
+                        clicked => { root.edit-mode = i; root.edit-menu-open = false; root.loop-cursor-visible = true; nav.focus(); }
+                    }
+                }
+            }
+        }
     }
     if root.mode-menu-open: ModeDropdown {
         x: root.mode-menu-x; y: root.mode-menu-y;
@@ -2173,7 +2650,7 @@ export component AppWindow inherits Window {
     // The Scale list follows its chip, which lives in the parameter column now.
     if root.tuning-open: DropdownList {
         x: scale-chip.absolute-position.x; y: Math.min(scale-chip.absolute-position.y + scale-chip.height + 2px, root.base-height - 302px);
-        width: scale-chip.width; height: 300px;
+        width: 220px; height: 300px;
         options: root.scale-names; current: root.scale-index;
         selected(i) => { root.set-scale(i); root.tuning-open = false; }
     }
@@ -2187,13 +2664,13 @@ export component AppWindow inherits Window {
     if root.wave-menu-target >= 0: Rectangle {
         x: root.wave-menu-x; y: root.wave-menu-y;
         width: root.wave-menu-target == 0 ? 126px : 92px; height: root.wave-paths.length * 26px + 8px;
-        border-radius: 4px; background: Theme.surface;
+        border-radius: 0px; background: Theme.surface;
         border-width: 1px; border-color: Theme.border;
         drop-shadow-blur: 12px; drop-shadow-color: #00000055; drop-shadow-offset-y: 3px;
         VerticalLayout {
             padding: 4px; spacing: 2px;
             for i in root.wave-paths.length: Rectangle {
-                height: 24px; border-radius: 3px;
+                height: 24px; border-radius: 0px;
                 background: (root.wave-menu-target == 0 && i == root.osc-wave) || (root.wave-menu-target == 1 && i == root.lfo1-wave) || (root.wave-menu-target == 2 && i == root.lfo2-wave) || (root.wave-menu-target == 3 && i == root.lfo3-wave) || (root.wave-menu-target == 4 && i == root.lfo4-wave) ? Theme.c1.with-alpha(0.18) : (row-touch.has-hover ? Theme.control-hover : Theme.control);
                 Path {
                     x: 6px; y: 4px;
@@ -2221,7 +2698,7 @@ export component AppWindow inherits Window {
     if root.scope-menu-open: Rectangle {
         x: root.scope-menu-x; y: root.scope-menu-y;
         width: 160px; height: 112px;
-        border-radius: 4px; background: Theme.surface;
+        border-radius: 0px; background: Theme.surface;
         border-width: 1px; border-color: Theme.border;
         drop-shadow-blur: 12px; drop-shadow-color: #00000055; drop-shadow-offset-y: 3px;
         VerticalLayout {
@@ -2270,23 +2747,24 @@ export component AppWindow inherits Window {
             width: parent.width; height: parent.height;
             vertical-scrollbar-policy: as-needed;
             VerticalLayout {
+            width: parent.width - 10px;
             padding: 12px; spacing: 8px;
             HorizontalLayout {
                 height: 24px;
                 Text { text: "SETTINGS"; color: Theme.c1; font-size: Type.title; font-weight: 700; vertical-alignment: center; }
-                Rectangle { width: 74px; height: 24px; border-radius: 4px; background: close-settings.has-hover ? Theme.hi : Theme.control; Text { text: "CLOSE"; color: close-settings.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; } close-settings := TipTouch { hint: "Close settings"; clicked => { root.settings-open = false; } } }
+                Rectangle { width: 74px; height: 24px; border-radius: 0px; background: close-settings.has-hover ? Theme.text : Theme.control; Text { text: "CLOSE"; color: close-settings.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; } close-settings := TipTouch { hint: "Close settings"; clicked => { root.settings-open = false; } } }
             }
             Text { text: "Click a number and type; Enter commits, Esc reverts, the wheel nudges."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Text { text: "COLOUR THEME"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
-            Selector { options: ["Sketch", "Neon", "Lava", "Forest"]; current: root.theme-index; text-size: Type.caption; selected(i) => { root.set-theme(i); } }
+            Selector { width: 266px; options: ["Amber", "Ice", "Magenta", "Cyan"]; current: root.theme-index; text-size: Type.caption; selected(i) => { root.set-theme(i); } }
             Text { text: "STARTING POINTS"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             HorizontalLayout {
                 height: 26px; spacing: 4px;
                 for i in root.preset-names.length: Rectangle {
-                    horizontal-stretch: 1; border-radius: 4px;
-                    background: preset-touch.has-hover ? Theme.c2 : Theme.control;
+                    horizontal-stretch: 1; border-radius: 0px;
+                    background: preset-touch.has-hover ? Theme.text : Theme.control;
                     Text { width: parent.width; height: parent.height; text: root.preset-names[i]; color: preset-touch.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
-                    preset-touch := TipTouch { hint: "Load this starting point into the host parameters"; clicked => { root.apply-preset(i); } }
+                    preset-touch := TipTouch { hint: "Load the " + root.preset-names[i] + " starting point into the host parameters"; clicked => { root.apply-preset(i); } }
                 }
             }
             Text { text: "Presets write ordinary host parameters, so the result stays automatable."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
@@ -2295,7 +2773,7 @@ export component AppWindow inherits Window {
             Text { text: "STEP SPACING"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             // Turning rounding off lets the loop wrap between grid cells and drift against the grid.
             Rectangle {
-                height: 26px; border-radius: 4px;
+                height: 26px; border-radius: 0px;
                 background: root.round-steps ? Theme.c1.with-alpha(0.8) : (round-touch.has-hover ? Theme.control-hover : Theme.control);
                 Text {
                     x: 8px; width: parent.width - 16px;
@@ -2310,18 +2788,18 @@ export component AppWindow inherits Window {
                 color: Theme.text-muted; font-size: Type.value; wrap: word-wrap;
             }
             Text { text: "PATTERN LIMIT"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
-            max-steps-box := NumBox { label: "Max steps"; value: root.max-steps; minimum: 64; maximum: 1024; step: 1; mod-target: 22; changed(v) => { root.set-opt(14, v); } }
+            max-steps-box := NumBox { label: "Max steps"; hint: "Maximum loop length in steps; applies immediately"; value: root.max-steps; minimum: 64; maximum: 1024; step: 1; mod-target: 22; changed(v) => { root.set-opt(14, v); } }
             // Pattern arrays are allocated for 1024 steps up front, so ceiling changes need no restart.
             Text { text: "Max steps applies immediately; no restart is needed."; color: Theme.text-muted; font-size: Type.value; }
             Text { text: "TUNING"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
-            midi-root-box := NumBox { label: "Root MIDI note"; value: root.midi-root; minimum: 0; maximum: 120; step: 1; mod-target: 19; changed(v) => { root.set-opt(20, v); } }
-            cents-box := NumBox { label: "Root cents"; value: root.root-cents; minimum: -50; maximum: 50; step: 1; mod-target: 21; changed(v) => { root.set-opt(22, v); } }
+            midi-root-box := NumBox { label: "Root MIDI note"; hint: "MIDI note used as the tuning root"; value: root.midi-root; minimum: 0; maximum: 120; step: 1; mod-target: 19; changed(v) => { root.set-opt(20, v); } }
+            cents-box := NumBox { label: "Root cents"; hint: "Fine-tune the root in cents"; value: root.root-cents; minimum: -50; maximum: 50; step: 1; mod-target: 21; changed(v) => { root.set-opt(22, v); } }
             // The synth's full bend range; the plugin also announces it over RPN 0.
-            bend-box := NumBox { label: "Bend range (semitones)"; value: root.bend-range; minimum: 1; maximum: 24; step: 1; changed(v) => { root.set-opt(25, v); } }
+            bend-box := NumBox { label: "Bend range (semitones)"; hint: "Pitch-bend range announced over RPN 0"; value: root.bend-range; minimum: 1; maximum: 24; step: 1; changed(v) => { root.set-opt(25, v); } }
             Text { text: "Sent as RPN 0 so the receiving synth matches; set the same range by hand if it ignores RPN."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
-            hist-box := NumBox { label: "History Length (Bars)"; value: root.history-bars; minimum: 1; maximum: root.history-max-bars; step: 1; mod-target: 23; changed(v) => { root.set-opt(23, v); } }
+            hist-box := NumBox { label: "History Length (Bars)"; hint: "How many bars the history ring remembers"; value: root.history-bars; minimum: 1; maximum: root.history-max-bars; step: 1; mod-target: 23; changed(v) => { root.set-opt(23, v); } }
             Rectangle {
-                height: 26px; border-radius: 4px;
+                height: 26px; border-radius: 0px;
                 background: root.history-overlay-on ? Theme.c1 : (overlay-touch.has-hover ? Theme.control-hover : Theme.control);
                 Text { x: 8px; width: parent.width - 16px; text: root.history-overlay-on ? "PATTERN OVERLAY: ON" : "PATTERN OVERLAY: OFF"; color: root.history-overlay-on ? Theme.on-accent : Theme.text; font-size: Type.caption; vertical-alignment: center; }
                 overlay-touch := TipTouch { hint: "Draw the current loop over the recorded history"; clicked => { root.toggle-history-overlay(); } }
@@ -2329,7 +2807,7 @@ export component AppWindow inherits Window {
             Text { text: "Outlines the current loop over the recorded history, so a regeneration or a transport jump is visible."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Text { text: "INTERFACE"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             Rectangle {
-                height: 26px; border-radius: 4px;
+                height: 26px; border-radius: 0px;
                 background: root.reduce-motion ? Theme.c1 : (motion-touch.has-hover ? Theme.control-hover : Theme.control);
                 Text { x: 8px; width: parent.width - 16px; text: root.reduce-motion ? "REDUCE MOTION: ON" : "REDUCE MOTION: OFF"; color: root.reduce-motion ? Theme.on-accent : Theme.text; font-size: Type.caption; vertical-alignment: center; }
                 motion-touch := TipTouch { hint: "Skip panel slides and note tweens"; clicked => { root.toggle-reduce-motion(); } }
@@ -2337,7 +2815,7 @@ export component AppWindow inherits Window {
             Text { text: "Stops the drawing-panel tweens, the register flash and the panel slides."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Text { text: "TECHNICAL SUPPORT"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             Rectangle {
-                height: 26px; border-radius: 4px;
+                height: 26px; border-radius: 0px;
                 background: root.logging-on ? Theme.c1 : (logging-touch.has-hover ? Theme.control-hover : Theme.control);
                 Text { x: 8px; width: parent.width - 16px; text: root.logging-on ? "LOGGING: ON (nelody-seq.log)" : "LOGGING: OFF"; color: root.logging-on ? Theme.on-accent : Theme.text; font-size: Type.caption; vertical-alignment: center; }
                 logging-touch := TipTouch { hint: "Write mode and parameter snapshots to nelody-seq.log"; clicked => { root.toggle-logging(); } }
@@ -2345,7 +2823,7 @@ export component AppWindow inherits Window {
             Text { text: "Writes mode and parameter snapshots to nelody-seq.log in your home folder."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Text { text: "MIDI EXPORT FOLDER"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             Rectangle {
-                height: 26px; border-radius: 4px;
+                height: 26px; border-radius: 0px;
                 background: Theme.control; border-width: 1px; border-color: Theme.border;
                 midi-input := TextInput {
                     x: 6px; width: parent.width - 12px; height: parent.height;
@@ -2402,7 +2880,7 @@ export component AppWindow inherits Window {
         x: Math.max(6px, Math.min(ModHover.x, root.base-width - 326px));
         y: Math.min(ModHover.y + 2px, root.base-height - 26px);
         width: 320px; height: 22px;
-        border-radius: 4px; background: Theme.surface;
+        border-radius: 0px; background: Theme.surface;
         border-width: 1px; border-color: Theme.c3;
         drop-shadow-blur: 10px; drop-shadow-color: #00000055; drop-shadow-offset-y: 3px;
         Text {

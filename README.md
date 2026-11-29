@@ -54,13 +54,13 @@ Enjoy :3
 - **One mono voice** with legato, retrigger, slide and accent behaviour.
 - **Microtonal tuning**: root pitch class, scale and just-intonation tables, root-cents fine tune,
   and any EDO up to 72. Non-12-TET pitch is sent as pitch bend.
-- **MIDI history / editor roll** with per-step hit, probability, accent, ratchet, timing, gate
-  and absolute-pitch overrides, plus undo/redo and persistence through the project state.
+- **History and loop editor** with per-step hit, probability, accent, ratchet, timing, gate and
+  absolute-pitch overrides, keyboard cursor, undo/redo and persistence through project state.
 - **Four runtime LFOs** with waveform, Hz or beat clock, depth, phase and polarity (UI currently
   hidden while the rack is reworked; parameters, links and audio behaviour remain live).
 - **One-loop MIDI export** using the same generation path as the audio scheduler.
 - **Mode-aware Randomize** with a scope mask and built-in starting points.
-- **Four themes**, with Forest as the fresh default.
+- **Four phosphor themes** — Cyan, Amber, Ice and Magenta — with Cyan as the fresh default.
 
 ## Modes
 
@@ -115,12 +115,13 @@ processes, Thue-Morse, Rudin-Shapiro, Brownian walks, Levy flights, tent and Hen
 arpeggiators, walking bass, Hilbert curves and Ulam spiral primes. The five acid modes add
 Random, Euclid, Markov, Motif and shift-register lines.
 
-The lower roll is both a record of emitted events and a per-step editor. It scrolls
-right-to-left, follows the clock automatically, and freezes while an edit mode is active. `NOTES`
-mode taps to toggle a hit and drags to resize its gate; `PITCH` draws notes and drags them
-vertically to transpose, with right-click for a rest; `ADV` exposes probability, accent, ratchet,
-timing and clear actions. The current loop is overlaid on the recorded history, so regenerations
-and transport jumps are visible.
+The signal band has two views. `HISTORY` is the read-only scroll of emitted events, right-to-left,
+with the current loop phase-locked over it. `EDIT` opens `LOOP`, the editable piano roll: one
+left-to-right pass, step columns against pitch rows, with a piano-key gutter on the left. The mode
+menu carries `HIT`, `PROB`, `ACC`, `CLR`, `RAT`, `TIME`, `GATE` and `PITCH`; undo, redo, clear-all,
+follow and the gate snap live in the function strip. `PITCH` draws a note, drags vertically to
+transpose and right-clicks for a rest; `GATE` drags the note length. Arrow keys move the edit cursor
+and Enter applies the active mode.
 
 ## Tuning
 
@@ -172,7 +173,7 @@ instance.
 - The Linux bundles build and their shared libraries resolve cleanly. Windows bundles are built
   by the `Build` workflow on `v*` tags or manual dispatch, but have not been verified on real
   hardware; macOS is not configured.
-- Fixed UI size (860×697).
+- Fixed UI size (860×840).
 - Screen readers are a decided gap for this release: the controls declare roles and labels, but the
   vendored Slint backend produces no accessibility tree. Keyboard operation and visible focus are
   complete; see `docs/ACCESSIBILITY.md`.

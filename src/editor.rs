@@ -7,6 +7,7 @@ use crate::folder_picker;
 use crate::globals;
 use crate::history;
 use crate::keys;
+use crate::loop_view;
 use crate::midi_export;
 use crate::sequence::{generate_with, GenParams, Pattern, Rng, MAX_STEPS, MIN_MAX_STEPS};
 use crate::view::{self, View};
@@ -26,7 +27,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 slint::include_modules!();
 const WIDTH: u32 = 860;
-const HEIGHT: u32 = 697;
+const HEIGHT: u32 = 840;
 /// Drawing size of the history roll, matching the Slint path viewbox.
 const HISTORY_W: f32 = 800.0;
 const HISTORY_H: f32 = 200.0;
@@ -89,6 +90,12 @@ fn mode_entries() -> Vec<ModeEntry> {
 }
 
 /// Pair grouped entries into two-column rows: headers stay full-width, modes fill left/right slots.
+/// Display positions → stable host indices. The rail, the wheel and the grouped list all walk
+/// this one order, so the side numbers match the selector top to bottom.
+fn mode_order() -> Vec<i32> {
+    Mode::display_order().into_iter().map(|m| m.to_index() as i32).collect()
+}
+
 fn mode_rows() -> Vec<ModeRow> {
     let entries = mode_entries();
     let mut rows = Vec::new();
@@ -237,31 +244,26 @@ impl EditHistory {
     }
 }
 
-/// Latest ghost-note geometry and pitch range, cached for the roll's pointer callbacks.
-struct RollCache {
-    hits: Vec<history::NoteHit>,
+/// Cached loop paths and note rectangles. Rebuilt when the pattern or edit revision changes.
+#[derive(Default)]
+struct LoopCache {
+    key: Option<GenParams>,
+    /// Generator key without `edit_rev`, so pitch edits cannot move the pitch rows.
+    range_key: Option<GenParams>,
+    hits: Vec<loop_view::Hit>,
     lo: i32,
     hi: i32,
-    /// Frozen for the duration of PITCH mode so a drag cannot move the row under the pointer.
-    pitch_range: Option<(i32, i32)>,
 }
 
-impl Default for RollCache {
-    fn default() -> Self {
-        Self { hits: Vec::new(), lo: 48, hi: 72, pitch_range: None }
-    }
-}
-
-/// Map a 0..1 y position in the roll to a MIDI note row. The roll grows downward from `hi`.
-fn roll_note_at(y01: f32, lo: i32, hi: i32) -> u8 {
+/// Map a 0..1 y position in the loop to a MIDI note row. The grid grows downward from `hi`.
+fn loop_note_at(y01: f32, lo: i32, hi: i32) -> u8 {
     let rows = (hi - lo).max(1) as f32;
     let row = (y01.clamp(0.0, 0.999_999) * rows).floor() as i32;
     (hi - 1 - row).clamp(0, 127) as u8
 }
 
-/// Topmost ghost note under a pointer in the roll's 800x200 viewbox. Hits are stored newest
-/// first, so a later-drawn older occurrence still wins when two rects overlap.
-fn note_hit_at(hits: &[history::NoteHit], x: f32, y: f32) -> Option<history::NoteHit> {
+/// Topmost loop cell under a pointer in the 800x200 viewbox.
+fn loop_hit_at(hits: &[loop_view::Hit], x: f32, y: f32) -> Option<loop_view::Hit> {
     hits.iter()
         .rev()
         .find(|h| x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1)
@@ -309,7 +311,7 @@ fn edit_step(p: &MelodyParams, step: usize, mode: i32) {
 }
 
 /// One-line description of every override on a step, shown while editing.
-fn edit_status(p: &MelodyParams, step: usize) -> String {
+fn edit_status_at(p: &MelodyParams, step: usize, note: Option<u8>) -> String {
     let store = &p.edit_overlay;
     let step = step.min(p.cell_count().saturating_sub(1) as usize);
     let hit = match store.hit(step) {
@@ -340,9 +342,11 @@ fn edit_status(p: &MelodyParams, step: usize) -> String {
         Some(note) => format!("{} (manual)", note_label(note as i32)),
         None => "auto".to_string(),
     };
+    let row = note.map_or(String::new(), |note| format!("NOTE {} · ", note_label(note as i32)));
     format!(
-        "STEP {} · PITCH {} · HIT {} · PROB {} · ACC {} · RAT {} · TIME {}",
+        "STEP {} · {}PITCH {} · HIT {} · PROB {} · ACC {} · RAT {} · TIME {}",
         step + 1,
+        row,
         pitch,
         hit,
         probability,
@@ -350,30 +354,6 @@ fn edit_status(p: &MelodyParams, step: usize) -> String {
         store.ratchet(step),
         time
     )
-}
-
-/// Map a click in the 0..1 width of the history roll to the current pattern's display step.
-/// The roll flows right to left, so x = 1 is the newest beat and x = 0 the oldest edge of the
-/// visible window. Swing is ignored for hit-testing; it moves onsets by a fraction of a step.
-fn overlay_position(
-    p: &MelodyParams,
-    shared: &Shared,
-    bpm: f32,
-    now_ms: u64,
-    x01: f32,
-) -> Option<(usize, f32)> {
-    let bpm = if bpm.is_finite() && bpm > 0.0 { bpm } else { 120.0 };
-    let spb = p.rate.value().steps_per_beat();
-    let step_ms = 60_000.0 / (bpm as f64 * spb);
-    let phase_steps = roll_phase_steps(shared, bpm, now_ms, spb);
-    let window_ms = history_window_ms(p.history_bars.value(), bpm);
-    let age_steps = (1.0f64 - f64::from(x01.clamp(0.0, 1.0))) * window_ms as f64 / step_ms;
-    let k = phase_steps - age_steps;
-    let gen = p.gen_params();
-    let loop_len = gen.length.max(1.0 / 1024.0) as f64;
-    let wrapped = k.rem_euclid(loop_len);
-    let step = (wrapped.floor() as usize).min(gen.steps.saturating_sub(1));
-    Some((step, (wrapped - wrapped.floor()) as f32))
 }
 
 /// Current step phase for the roll. Before the first processed block there is no scheduler
@@ -389,17 +369,6 @@ fn roll_phase_steps(shared: &Shared, bpm: f32, now_ms: u64, steps_per_beat: f64)
         now_ms as f64 * bpm / 60_000.0
     };
     now_beat * steps_per_beat
-}
-
-/// Map a click in the 0..1 width of the history roll to a display step.
-fn overlay_step_at(
-    p: &MelodyParams,
-    shared: &Shared,
-    bpm: f32,
-    now_ms: u64,
-    x01: f32,
-) -> Option<usize> {
-    overlay_position(p, shared, bpm, now_ms, x01).map(|(step, _)| step)
 }
 
 /// How many generators can use at most, for the current mode and cell count.
@@ -964,6 +933,124 @@ fn overlay_notes(p: &MelodyParams, pattern: &Pattern, pitch: &crate::PitchValues
     out
 }
 
+/// Build one loop cell per step for the editable signal band.
+fn loop_notes(p: &MelodyParams, pattern: &Pattern, pitch: &crate::PitchValues) -> Vec<loop_view::Note> {
+    let steps = pattern.steps.min(MAX_STEPS);
+    let gate = p.gate.value().clamp(0.02, 1.0);
+    let store = &p.edit_overlay;
+    let mut out = Vec::with_capacity(steps);
+    for i in 0..steps {
+        let hit_override = store.hit(i);
+        if !pattern.hit[i] && hit_override != HIT_OFF {
+            continue;
+        }
+        let (note, _) = p.pitch_for_values(pattern, i, pitch);
+        let probability = store.probability(i);
+        let edited = hit_override != HIT_AUTO
+            || store.accent(i) != ACCENT_AUTO
+            || probability != PROB_AUTO
+            || store.ratchet(i) != 1
+            || store.offset(i) != 0
+            || store.length(i) != 0
+            || store.pitch_at(i).is_some();
+        out.push(loop_view::Note {
+            step: i,
+            note,
+            hit: pattern.hit[i],
+            velocity: (p.velocity.value() * pattern.acc[i]).clamp(0.0, 1.0),
+            probability: if probability == PROB_AUTO {
+                p.probability.value().clamp(0.0, 1.0)
+            } else {
+                (probability as f32 / 254.0).clamp(0.0, 1.0)
+            },
+            hit_override,
+            edited,
+            ratchet: store.ratchet(i),
+            offset: store.offset(i).max(0) as f32 / 127.0,
+            length: store.length_at(i).unwrap_or(gate),
+            slide: pattern.slide[i],
+            manual: store.pitch_at(i).is_some(),
+        });
+    }
+    out
+}
+
+/// Push the editable loop grid. Paths are only rebuilt when the pattern or an edit changes.
+fn push_loop(
+    ui: &AppWindow,
+    p: &MelodyParams,
+    pattern: &Pattern,
+    pitch: &crate::PitchValues,
+    gen_key: &GenParams,
+    cache: &Mutex<LoopCache>,
+) {
+    let mut base_key = *gen_key;
+    base_key.edit_rev = 0;
+    let notes = {
+        let mut cache = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if cache.key == Some(*gen_key) {
+            return;
+        }
+        let notes = loop_notes(p, pattern, pitch);
+        if cache.range_key != Some(base_key) || cache.lo >= cache.hi {
+            let (lo, hi) = loop_view::range(&notes, 12);
+            cache.lo = lo;
+            cache.hi = hi;
+            cache.range_key = Some(base_key);
+        }
+        cache.key = Some(*gen_key);
+        notes
+    };
+    let (lo, hi) = {
+        let cache = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        (cache.lo, cache.hi)
+    };
+    let spb = p.rate.value().steps_per_beat() as f32;
+    let roll = loop_view::build(
+        &notes,
+        pattern.steps,
+        gen_key.length,
+        lo,
+        hi,
+        HISTORY_W,
+        HISTORY_H,
+        spb,
+    );
+    ui.set_loop_bg(SharedString::from(roll.bg.as_str()));
+    ui.set_loop_bg_bars(SharedString::from(roll.bg_bars.as_str()));
+    ui.set_loop_grid(SharedString::from(roll.grid.as_str()));
+    ui.set_loop_grid_steps(SharedString::from(roll.grid_steps.as_str()));
+    ui.set_loop_grid_beats(SharedString::from(roll.grid_beats.as_str()));
+    ui.set_loop_grid_bars(SharedString::from(roll.grid_bars.as_str()));
+    ui.set_loop_notes_p0(SharedString::from(roll.notes[0].as_str()));
+    ui.set_loop_notes_p1(SharedString::from(roll.notes[1].as_str()));
+    ui.set_loop_notes_p2(SharedString::from(roll.notes[2].as_str()));
+    ui.set_loop_notes_p3(SharedString::from(roll.notes[3].as_str()));
+    ui.set_loop_marks_on(SharedString::from(roll.marks_on.as_str()));
+    ui.set_loop_marks_off(SharedString::from(roll.marks_off.as_str()));
+    ui.set_loop_manual(SharedString::from(roll.manual.as_str()));
+    ui.set_loop_edited(SharedString::from(roll.edited.as_str()));
+    ui.set_loop_slides(SharedString::from(roll.slides.as_str()));
+    ui.set_loop_lo(roll.lo);
+    ui.set_loop_hi(roll.hi);
+    if let Ok(mut cache) = cache.lock() {
+        cache.hits = roll.hits;
+        cache.lo = roll.lo;
+        cache.hi = roll.hi;
+    }
+    ui.set_loop_ruler(ModelRc::new(VecModel::from(
+        (roll.lo..roll.hi)
+            .step_by(12)
+            .map(|note| SharedString::from(note_label(note)))
+            .collect::<Vec<_>>(),
+    )));
+    ui.set_loop_range(SharedString::from(format!(
+        "{} – {}",
+        note_label(roll.lo),
+        note_label(roll.hi - 1)
+    )));
+}
+
 /// Phase-lock the overlay to the beat clock the scheduler stamped, not to a guessed block length.
 fn overlay_clock<'a>(
     shared: &Shared,
@@ -973,8 +1060,6 @@ fn overlay_clock<'a>(
     loop_steps: f32,
     notes: &'a [history::Note],
     probe: Option<usize>,
-    pad: i32,
-    range: Option<(i32, i32)>,
 ) -> Option<history::Overlay<'a>> {
     if notes.is_empty() { return None; }
     let bpm64 = bpm as f64;
@@ -987,8 +1072,6 @@ fn overlay_clock<'a>(
         loop_steps,
         swing_steps: p.swing.value().clamp(0.0, 0.5),
         probe,
-        pad,
-        range,
     })
 }
 
@@ -1003,7 +1086,6 @@ fn push_history(
     bars: f32,
     loop_steps: f32,
     now_ms: u64,
-    roll_cache: &Mutex<RollCache>,
 ) {
     let window_ms = history_window_ms(bars, bpm);
     let mut events = shared.snapshot();
@@ -1012,18 +1094,8 @@ fn push_history(
     } else {
         Vec::new()
     };
-    // In pitch mode, leave an octave of air above and below so the pointer can move a note
-    // outside the current line without hitting the edge of the roll. The range is then frozen
-    // for the session: recomputing it mid-drag would move the row under the pointer.
-    let edit_mode = ui.get_edit_mode();
-    let pad = if edit_mode == 7 { 12 } else { 0 };
-    let range = if edit_mode == 7 {
-        roll_cache.lock().ok().and_then(|cache| cache.pitch_range)
-    } else {
-        None
-    };
     let overlay = overlay_clock(shared, p, bpm, now_ms, loop_steps, &notes,
-        (ui.get_probe_step() >= 0).then_some(ui.get_probe_step() as usize), pad, range);
+        (ui.get_probe_step() >= 0).then_some(ui.get_probe_step() as usize));
     let spb = p.rate.value().steps_per_beat();
     let grid = history::GridSpec {
         step_ms: (60_000.0 / (bpm as f64 * spb)) as f32,
@@ -1054,18 +1126,6 @@ fn push_history(
     ui.set_history_probe(SharedString::from(roll.probe.as_str()));
     ui.set_history_lo(roll.lo);
     ui.set_history_hi(roll.hi);
-    if let Ok(mut cache) = roll_cache.lock() {
-        cache.hits = roll.hits.clone();
-        cache.lo = roll.lo;
-        cache.hi = roll.hi;
-        if edit_mode == 7 {
-            if cache.pitch_range.is_none() {
-                cache.pitch_range = Some((roll.lo, roll.hi));
-            }
-        } else {
-            cache.pitch_range = None;
-        }
-    }
     ui.set_history_ruler(ModelRc::new(VecModel::from(
         (roll.lo..roll.hi)
             .step_by(12)
@@ -1257,8 +1317,8 @@ impl Editor for SlintEditor {
         // Marks that can answer the roll x-ray, cached so a pointer move never walks the model.
         let probe_links = Arc::new(Mutex::new(Vec::<LinkMark>::new()));
         let setup_links = probe_links.clone();
-        let roll_cache = Arc::new(Mutex::new(RollCache::default()));
-        let setup_roll_cache = roll_cache.clone();
+        let loop_cache = Arc::new(Mutex::new(LoopCache::default()));
+        let setup_loop_cache = loop_cache.clone();
         let setup_mod_rects = mod_rects.clone();
         let setup = move |h: &slint_baseview::SlintWindowHandler<AppWindow>, _w: &mut slint_baseview::Window| {
             let ui = h.component();
@@ -1303,79 +1363,31 @@ impl Editor for SlintEditor {
             {
                 let (p, shared) = (setup_params.clone(), setup_shared.clone());
                 let history = edit_history.clone();
-                ui.on_edit_overlay(move |x, mode| {
-                    let hold = shared.history_hold_ms.load(Relaxed);
-                    let now = if hold > 0 { hold } else { shared.epoch.elapsed().as_millis() as u64 };
-                    let bpm = f32::from_bits(shared.tempo_bits.load(Relaxed));
-                    let Some(step) = overlay_step_at(&p, &shared, bpm, now, x) else { return; };
-                    if let Ok(mut history) = history.lock() {
-                        history.record(p.edit_overlay.snapshot());
-                    }
-                    edit_step(&p, step, mode);
-                    shared.edit_step.store(step as i32, Relaxed);
-                });
-                let (p, shared) = (setup_params.clone(), setup_shared.clone());
-                let history = edit_history.clone();
-                // phase: 0 = start, 1 = move, 2 = end. The start point fixes both the edited step
-                // and its onset, so dragging one note never paints neighbouring steps.
-                let gate_origin = Arc::new(Mutex::new(None::<(usize, f32)>));
-                ui.on_edit_gate(move |x, snap, phase| {
-                    if phase == 2 {
-                        if let Ok(mut origin) = gate_origin.lock() { *origin = None; }
-                        return;
-                    }
-                    let hold = shared.history_hold_ms.load(Relaxed);
-                    let now = if hold > 0 { hold } else { shared.epoch.elapsed().as_millis() as u64 };
-                    let bpm = f32::from_bits(shared.tempo_bits.load(Relaxed));
-                    let bpm = if bpm.is_finite() && bpm > 0.0 { bpm } else { 120.0 };
-                    let spb = p.rate.value().steps_per_beat();
-                    let window_ms = history_window_ms(p.history_bars.value(), bpm);
-                    let step_x = (60_000.0 / (bpm as f64 * spb)) as f32 / window_ms as f32;
-                    if phase == 0 {
-                        let Some((step, fraction)) = overlay_position(&p, &shared, bpm, now, x) else {
-                            return;
-                        };
-                        if let Ok(mut history) = history.lock() {
-                            history.record(p.edit_overlay.snapshot());
-                        }
-                        if let Ok(mut origin) = gate_origin.lock() {
-                            *origin = Some((step, x - fraction * step_x));
-                        }
-                        shared.edit_step.store(step as i32, Relaxed);
-                        return;
-                    }
-                    let origin = gate_origin.lock().ok().and_then(|o| *o);
-                    let Some((step, onset_x)) = origin else { return; };
-                    let unit = snap.clamp(1.0 / 64.0, 1.0);
-                    let raw = ((x - onset_x) / step_x).clamp(0.02, 1.0);
-                    let length = ((raw / unit).round() * unit).clamp(0.02, 1.0);
-                    p.edit_overlay.set_length(step, quantize_length(Some(length)));
-                    shared.edit_step.store(step as i32, Relaxed);
-                });
-                let (p, shared) = (setup_params.clone(), setup_shared.clone());
-                let history = edit_history.clone();
-                let cache = setup_roll_cache.clone();
-                let note_origin = Arc::new(Mutex::new(None::<usize>));
+                let cache = setup_loop_cache.clone();
+                // step, onset x in 0..1, mode; only gate and pitch drags stream.
+                let drag_origin = Arc::new(Mutex::new(None::<(usize, f32, i32)>));
                 // phase: 0 = start, 1 = move, 2 = end, 3 = right-click rest.
-                ui.on_edit_note(move |x, y, phase| {
-                    if phase == 2 {
-                        if let Ok(mut origin) = note_origin.lock() { *origin = None; }
+                ui.on_edit_loop(move |x, y, mode, phase, snap| {
+                    let mode = mode.clamp(0, 8);
+                    if mode == 0 {
                         return;
                     }
-                    let hold = shared.history_hold_ms.load(Relaxed);
-                    let now = if hold > 0 { hold } else { shared.epoch.elapsed().as_millis() as u64 };
-                    let bpm = f32::from_bits(shared.tempo_bits.load(Relaxed));
-                    let (hit, note) = {
+                    if phase == 2 {
+                        if let Ok(mut origin) = drag_origin.lock() { *origin = None; }
+                        return;
+                    }
+                    let steps = p.cell_count().max(1) as usize;
+                    let (hit, lo, hi) = {
                         let cache = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                         let px = x.clamp(0.0, 1.0) * HISTORY_W;
                         let py = y.clamp(0.0, 1.0) * HISTORY_H;
-                        (note_hit_at(&cache.hits, px, py), roll_note_at(y, cache.lo, cache.hi))
+                        (loop_hit_at(&cache.hits, px, py), cache.lo, cache.hi)
                     };
-                    let Some(step) = hit
+                    let step = hit
                         .map(|h| h.step)
-                        .or_else(|| overlay_step_at(&p, &shared, bpm, now, x))
-                    else { return; };
-                    let step = step.min((p.cell_count().max(1) - 1) as usize);
+                        .unwrap_or((x.clamp(0.0, 0.999_999) * steps as f32) as usize)
+                        .min(steps - 1);
+                    let note = hit.map(|h| h.note).unwrap_or_else(|| loop_note_at(y, lo, hi));
                     if phase == 3 {
                         if let Ok(mut history) = history.lock() {
                             history.record(p.edit_overlay.snapshot());
@@ -1383,26 +1395,88 @@ impl Editor for SlintEditor {
                         p.edit_overlay.set_hit(step, HIT_OFF);
                         p.edit_overlay.clear_pitch(step);
                         shared.edit_step.store(step as i32, Relaxed);
+                        shared.edit_note.store(-1, Relaxed);
+                        return;
+                    }
+                    if mode == 8 {
+                        if phase == 0 {
+                            if let Ok(mut history) = history.lock() {
+                                history.record(p.edit_overlay.snapshot());
+                            }
+                            p.edit_overlay.set_hit(step, HIT_ON);
+                            p.edit_overlay.set_pitch(step, note);
+                            if let Ok(mut origin) = drag_origin.lock() {
+                                *origin = Some((step, 0.0, mode));
+                            }
+                        } else {
+                            let origin = drag_origin.lock().ok().and_then(|o| *o);
+                            let Some((step, _, _)) = origin else { return; };
+                            if p.edit_overlay.pitch(step) != note {
+                                p.edit_overlay.set_pitch(step, note);
+                            }
+                        }
+                        shared.edit_step.store(step as i32, Relaxed);
+                        shared.edit_note.store(note as i32, Relaxed);
+                        return;
+                    }
+                    if mode == 7 {
+                        if phase == 0 {
+                            if let Ok(mut history) = history.lock() {
+                                history.record(p.edit_overlay.snapshot());
+                            }
+                            let offset = p.edit_overlay.offset(step).max(0) as f32 / 127.0;
+                            let onset = (step as f32 + offset) / steps as f32;
+                            if let Ok(mut origin) = drag_origin.lock() {
+                                *origin = Some((step, onset, mode));
+                            }
+                            shared.edit_step.store(step as i32, Relaxed);
+                            shared.edit_note.store(note as i32, Relaxed);
+                            return;
+                        }
+                        let origin = drag_origin.lock().ok().and_then(|o| *o);
+                        let Some((step, onset, _)) = origin else { return; };
+                        let unit = snap.clamp(1.0 / 64.0, 1.0);
+                        let raw = ((x - onset) * steps as f32).clamp(0.02, 1.0);
+                        let length = ((raw / unit).round() * unit).clamp(0.02, 1.0);
+                        p.edit_overlay.set_length(step, quantize_length(Some(length)));
+                        shared.edit_step.store(step as i32, Relaxed);
+                        shared.edit_note.store(note as i32, Relaxed);
                         return;
                     }
                     if phase == 0 {
                         if let Ok(mut history) = history.lock() {
                             history.record(p.edit_overlay.snapshot());
                         }
+                        edit_step(&p, step, mode);
+                        shared.edit_step.store(step as i32, Relaxed);
+                        shared.edit_note.store(note as i32, Relaxed);
+                    }
+                });
+                let (p, shared) = (setup_params.clone(), setup_shared.clone());
+                let history = edit_history.clone();
+                ui.on_edit_loop_cursor(move |step, note, mode| {
+                    let mode = mode.clamp(0, 8);
+                    if mode == 0 || mode == 7 {
+                        return;
+                    }
+                    let step = step.max(0).min((p.cell_count().max(1) - 1) as i32) as usize;
+                    let note = note.clamp(0, 127) as u8;
+                    if let Ok(mut history) = history.lock() {
+                        history.record(p.edit_overlay.snapshot());
+                    }
+                    if mode == 8 {
                         p.edit_overlay.set_hit(step, HIT_ON);
                         p.edit_overlay.set_pitch(step, note);
-                        if let Ok(mut origin) = note_origin.lock() { *origin = Some(step); }
-                        shared.edit_step.store(step as i32, Relaxed);
-                        return;
-                    }
-                    let Some(step) = note_origin.lock().ok().and_then(|origin| *origin) else {
-                        return;
-                    };
-                    let step = step.min((p.cell_count().max(1) - 1) as usize);
-                    if p.edit_overlay.pitch(step) != note {
-                        p.edit_overlay.set_pitch(step, note);
+                    } else {
+                        edit_step(&p, step, mode);
                     }
                     shared.edit_step.store(step as i32, Relaxed);
+                    shared.edit_note.store(note as i32, Relaxed);
+                });
+                let shared = setup_shared.clone();
+                ui.on_loop_cursor_moved(move |step, note| {
+                    shared.edit_step.store(step, Relaxed);
+                    shared.edit_note.store(note, Relaxed);
                 });
                 let (p, shared) = (setup_params.clone(), setup_shared.clone());
                 let history = edit_history.clone();
@@ -1412,6 +1486,7 @@ impl Editor for SlintEditor {
                     }
                     p.edit_overlay.clear_all();
                     shared.edit_step.store(-1, Relaxed);
+                    shared.edit_note.store(-1, Relaxed);
                 });
                 let (p, shared) = (setup_params.clone(), setup_shared.clone());
                 let history = edit_history.clone();
@@ -1423,6 +1498,7 @@ impl Editor for SlintEditor {
                         }
                     }
                     shared.edit_step.store(-1, Relaxed);
+                    shared.edit_note.store(-1, Relaxed);
                 });
                 let (p, shared) = (setup_params.clone(), setup_shared.clone());
                 let history = edit_history.clone();
@@ -1434,6 +1510,7 @@ impl Editor for SlintEditor {
                         }
                     }
                     shared.edit_step.store(-1, Relaxed);
+                    shared.edit_note.store(-1, Relaxed);
                 });
             }
             {
@@ -1808,6 +1885,7 @@ impl Editor for SlintEditor {
             ui.set_mod_rows(ModelRc::new(VecModel::from(Vec::<ModRow>::new())));
             ui.set_mod_status(SharedString::new());
             ui.set_mode_rows(ModelRc::new(VecModel::from(mode_rows())));
+            ui.set_mode_order(ModelRc::new(VecModel::from(mode_order())));
             ui.set_app_version(SharedString::from(crate::contact::VERSION));
             ui.set_settings_path(SharedString::from(crate::globals::config_path_display()));
             ui.set_credit_author(SharedString::from(crate::contact::AUTHOR));
@@ -1815,7 +1893,7 @@ impl Editor for SlintEditor {
         };
 
         let update_links = probe_links.clone();
-        let update_roll_cache = roll_cache.clone();
+        let update_loop_cache = loop_cache.clone();
         let cache = Arc::new(Mutex::new(Cache { gen_key: None, pattern: Pattern::default(), view_key: None }));
         let (update_params, update_shared, update_cache, update_context) =
             (self.params.clone(), self.shared.clone(), cache, context.clone());
@@ -1850,7 +1928,9 @@ impl Editor for SlintEditor {
                 let name = update_shared.track_name.lock().map(|n| n.clone()).unwrap_or_default();
                 ui.set_track_name(SharedString::from(name.as_str()));
             }
-            ui.set_mode(p.mode.value().to_index() as i32);
+            let mode_index = p.mode.value().to_index();
+            ui.set_mode(mode_index as i32);
+            ui.set_mode_group(Mode::from_index(mode_index).group().rank() as i32);
             let selected_theme = p.theme.value();
             let theme_index = selected_theme.to_index() as i32;
             let update_scale = f32::from_bits(update_scale_cell.load(Relaxed));
@@ -2015,8 +2095,10 @@ impl Editor for SlintEditor {
             let cur = update_shared.current_step.load(Relaxed);
             ui.set_current_step(cur);
             let edited_step = update_shared.edit_step.load(Relaxed);
+            let edited_note = update_shared.edit_note.load(Relaxed);
             if edited_step >= 0 {
-                ui.set_edit_status(SharedString::from(edit_status(&p, edited_step as usize)));
+                let note = (edited_note >= 0).then_some(edited_note as u8);
+                ui.set_edit_status(SharedString::from(edit_status_at(&p, edited_step as usize, note)));
             } else {
                 ui.set_edit_status(SharedString::new());
             }
@@ -2051,27 +2133,21 @@ impl Editor for SlintEditor {
                 push_view(&ui, &v, &update_links);
                 c.view_key = Some(view_key);
             }
-            // Live clock: follow the newest note automatically. Entering an edit mode freezes the
-            // scroll position at the edit start, so notes stay under the pointer while they are
-            // being changed; leaving edit mode resumes live following on the next tick.
-            let editing = ui.get_history_editing();
+            // HISTORY is a read-only record; LOOP is the editor. Only the visible view is rebuilt.
+            let view_mode = ui.get_view_mode();
+            if view_mode == 0 {
+                update_shared.edit_step.store(-1, Relaxed);
+                update_shared.edit_note.store(-1, Relaxed);
+            }
             let now = update_shared.epoch.elapsed().as_millis() as u64;
-            let now_ms = if editing {
-                let hold = update_shared.history_hold_ms.load(Relaxed);
-                if hold > 0 {
-                    hold
-                } else {
-                    update_shared.history_hold_ms.store(now, Relaxed);
-                    now
+            if view_mode == 0 {
+                let last = last_history_ms.load(Relaxed);
+                if now.saturating_sub(last) >= 33 {
+                    last_history_ms.store(now, Relaxed);
+                    push_history(&ui, &update_shared, p, &c.pattern, &preview_pitch, update_shared.sample_tempo(), history_bars_effective, gen_key.length, now);
                 }
             } else {
-                update_shared.history_hold_ms.store(0, Relaxed);
-                now
-            };
-            let last = last_history_ms.load(Relaxed);
-            if editing || now.saturating_sub(last) >= 33 {
-                last_history_ms.store(now, Relaxed);
-                push_history(&ui, &update_shared, p, &c.pattern, &preview_pitch, update_shared.sample_tempo(), history_bars_effective, gen_key.length, now_ms, &update_roll_cache);
+                push_loop(&ui, p, &c.pattern, &preview_pitch, &gen_key, &update_loop_cache);
             }
         };
         let factory = move || {
@@ -2363,6 +2439,19 @@ mod tests {
     }
 
     #[test]
+    fn mode_order_matches_the_selector_top_to_bottom() {
+        let order = mode_order();
+        let mut sorted = order.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..<Mode as Enum>::variants().len() as i32).collect::<Vec<_>>());
+        assert_eq!(&order[..3], &[
+            Mode::Euclidean.to_index() as i32,
+            Mode::Oscillator.to_index() as i32,
+            Mode::LSystem.to_index() as i32,
+        ]);
+    }
+
+    #[test]
     fn history_lengths_are_four_four_bars() {
         assert_eq!(history_window_ms(4.0, 120.0), 8_000);
         assert_eq!(history_window_ms(4.0, 60.0), 16_000);
@@ -2600,48 +2689,51 @@ mod tests {
     }
 
     #[test]
-    fn overlay_click_maps_to_the_display_step() {
-        let p = MelodyParams::default();
-        let shared = Shared::default();
-        shared.last_beat.store(0.0f64.to_bits(), Relaxed);
-        shared.beat_ms.store(1_000, Relaxed);
-        // 4 bars at 120 BPM and 1/16 is 8000 ms; x = 0.875 is 1000 ms (8 steps) before now.
-        assert_eq!(overlay_step_at(&p, &shared, 120.0, 1_000, 1.0), Some(0));
-        assert_eq!(overlay_step_at(&p, &shared, 120.0, 1_000, 0.875), Some(8));
-    }
-
-    #[test]
-    fn overlay_scrolls_before_the_first_processed_block() {
-        let p = MelodyParams::default();
-        let shared = Shared::default();
-        assert_eq!(shared.beat_ms.load(Relaxed), 0);
-        // 120 BPM, 1/16: 125 ms per step. With no scheduler anchor the wall clock supplies phase.
-        assert_eq!(overlay_step_at(&p, &shared, 120.0, 0, 1.0), Some(0));
-        assert_eq!(overlay_step_at(&p, &shared, 120.0, 125, 1.0), Some(1));
-        assert_eq!(overlay_step_at(&p, &shared, 120.0, 1_000, 1.0), Some(8));
-        // x = 0.875 is 1000 ms behind the edge, so it lands back on the loop start.
-        assert_eq!(overlay_step_at(&p, &shared, 120.0, 1_000, 0.875), Some(0));
-    }
-
-    #[test]
-    fn roll_row_mapping_covers_the_whole_pitch_range() {
-        assert_eq!(roll_note_at(0.0, 48, 72), 71);
-        assert_eq!(roll_note_at(1.0, 48, 72), 48);
-        assert_eq!(roll_note_at(0.0, 60, 84), 83);
-        assert_eq!(roll_note_at(1.0, 60, 84), 60);
+    fn loop_row_mapping_covers_the_whole_pitch_range() {
+        assert_eq!(loop_note_at(0.0, 48, 72), 71);
+        assert_eq!(loop_note_at(1.0, 48, 72), 48);
+        assert_eq!(loop_note_at(0.0, 60, 84), 83);
+        assert_eq!(loop_note_at(1.0, 60, 84), 60);
         // Halfway through a two-octave range lands on the upper C of the lower octave.
-        assert_eq!(roll_note_at(0.5, 48, 72), 59);
+        assert_eq!(loop_note_at(0.5, 48, 72), 59);
     }
 
     #[test]
-    fn note_hit_prefers_a_ghost_note_under_the_pointer() {
+    fn loop_hit_prefers_a_note_under_the_pointer() {
         let hits = [
-            history::NoteHit { step: 3, note: 64, x0: 100.0, y0: 40.0, x1: 140.0, y1: 52.0, manual: true },
-            history::NoteHit { step: 4, note: 67, x0: 150.0, y0: 20.0, x1: 190.0, y1: 32.0, manual: false },
+            loop_view::Hit { step: 3, note: 64, x0: 100.0, y0: 40.0, x1: 140.0, y1: 52.0 },
+            loop_view::Hit { step: 4, note: 67, x0: 150.0, y0: 20.0, x1: 190.0, y1: 32.0 },
         ];
-        assert_eq!(note_hit_at(&hits, 120.0, 46.0).map(|h| h.step), Some(3));
-        assert_eq!(note_hit_at(&hits, 170.0, 25.0).map(|h| h.step), Some(4));
-        assert!(note_hit_at(&hits, 900.0, 46.0).is_none());
+        assert_eq!(loop_hit_at(&hits, 120.0, 46.0).map(|h| h.step), Some(3));
+        assert_eq!(loop_hit_at(&hits, 170.0, 25.0).map(|h| h.step), Some(4));
+        assert!(loop_hit_at(&hits, 900.0, 46.0).is_none());
+    }
+
+    #[test]
+    fn loop_notes_carry_hit_off_pitch_and_edit_metadata() {
+        let p = MelodyParams::default();
+        let gen_key = p.gen_params();
+        p.edit_overlay.set_hit(2, HIT_OFF);
+        for step in 3..=6 { p.edit_overlay.set_hit(step, HIT_ON); }
+        p.edit_overlay.set_pitch(3, 61);
+        p.edit_overlay.set_ratchet(4, 3);
+        p.edit_overlay.set_length(5, quantize_length(Some(0.25)));
+        p.edit_overlay.set_probability(6, 127);
+        let mut edit_view = crate::edits::EditView::default();
+        p.edit_overlay.fill(&mut edit_view);
+        let pattern = generate_with(&gen_key, &edit_view);
+        let notes = loop_notes(&p, &pattern, &p.pitch_values_base());
+        let off = notes.iter().find(|n| n.step == 2).expect("force-off cell");
+        assert!(!off.hit && off.hit_override == HIT_OFF && off.edited);
+        let pitch = notes.iter().find(|n| n.step == 3).expect("pitch cell");
+        assert_eq!(pitch.note, 61);
+        assert!(pitch.manual && pitch.edited);
+        let ratchet = notes.iter().find(|n| n.step == 4).expect("ratchet cell");
+        assert_eq!(ratchet.ratchet, 3);
+        let gate = notes.iter().find(|n| n.step == 5).expect("gate cell");
+        assert!((gate.length - 0.25).abs() < 0.01);
+        let probability = notes.iter().find(|n| n.step == 6).expect("probability cell");
+        assert!((probability.probability - 127.0 / 254.0).abs() < 0.01);
     }
 
     #[test]
@@ -2694,7 +2786,9 @@ mod tests {
         let gen_key = p.gen_params();
         let pattern = crate::sequence::generate(&gen_key);
 
-        ui.set_mode(p.mode.value().to_index() as i32);
+        let mode_index = p.mode.value().to_index();
+        ui.set_mode(mode_index as i32);
+        ui.set_mode_group(Mode::from_index(mode_index).group().rank() as i32);
         ui.set_steps(16.0);
         ui.set_pulses(5.0);
         ui.set_density(0.7);
@@ -2710,6 +2804,10 @@ mod tests {
         ui.set_nts_on(false);
         ui.set_edo_active(false);
         ui.set_app_version(crate::contact::VERSION.into());
+        ui.set_rate(3);
+        ui.set_rate_names(ModelRc::new(VecModel::from(
+            <Rate as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
         let colors = p.theme.value().colors();
         let palette = ui.global::<Theme>();
         palette.set_c1(rgb(colors[0])); palette.set_c2(rgb(colors[1])); palette.set_c3(rgb(colors[2]));
@@ -2773,6 +2871,210 @@ mod tests {
             for px in &buffer { out.write_all(&[px.r, px.g, px.b]).unwrap(); }
         }
         println!("wrote {frames} frames to {}", dir.display());
+    }
+
+    /// Render the editor's key states to PPM stills for design review.
+    /// `cargo test --lib write_ui_stills -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "writes design-review stills"]
+    fn write_ui_stills() {
+        use nice_plug::params::InternalParamMut;
+        use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+        use slint::platform::{Platform, WindowAdapter};
+        use std::io::Write as _;
+        use std::rc::Rc;
+        use std::time::{Duration, Instant};
+
+        struct TestPlatform { window: Rc<MinimalSoftwareWindow>, start: Instant }
+        impl Platform for TestPlatform {
+            fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+                Ok(self.window.clone())
+            }
+            fn duration_since_start(&self) -> Duration { self.start.elapsed() }
+        }
+
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(TestPlatform { window: window.clone(), start: Instant::now() })).unwrap();
+        window.set_size(slint::PhysicalSize::new(WIDTH, HEIGHT));
+        let ui = AppWindow::new().unwrap();
+
+        let p = MelodyParams::default();
+        unsafe {
+            p.mode._internal_set_plain_value(Mode::Euclidean);
+            p.steps._internal_set_plain_value(16.0);
+            p.pulses._internal_set_plain_value(5);
+            p.density._internal_set_plain_value(0.7);
+            p.velocity._internal_set_plain_value(0.85);
+            p.gate._internal_set_plain_value(0.35);
+        }
+        let gen_key = p.gen_params();
+        let pattern = crate::sequence::generate(&gen_key);
+
+        ui.set_mode(p.mode.value().to_index() as i32);
+        ui.set_mode_group(Mode::from_index(p.mode.value().to_index()).group().rank() as i32);
+        ui.set_steps(16.0);
+        ui.set_pulses(5.0);
+        ui.set_density(0.7);
+        ui.set_probability(p.probability.value());
+        ui.set_velocity(0.85);
+        ui.set_gate(0.35);
+        ui.set_seed(p.seed.value());
+        ui.set_phase(p.phase.value());
+        ui.set_osc_rate(p.osc_rate.value());
+        ui.set_tuning_name("Minor".into());
+        ui.set_root_pc(0);
+        ui.set_octaves(2);
+        ui.set_nts_on(false);
+        ui.set_edo_active(false);
+        ui.set_app_version(crate::contact::VERSION.into());
+        ui.set_history_bars(4.0);
+        ui.set_history_overlay_on(false);
+        ui.set_mode_math(crate::help::math(&gen_key).into());
+        ui.set_rate(3);
+        ui.set_mode_rows(ModelRc::new(VecModel::from(mode_rows())));
+        ui.set_mode_order(ModelRc::new(VecModel::from(mode_order())));
+        ui.set_preset_names(ModelRc::new(VecModel::from(
+            PRESETS.iter().map(|preset| SharedString::from(preset.name)).collect::<Vec<_>>(),
+        )));
+        ui.set_scale_names(ModelRc::new(VecModel::from(
+            <Tuning as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
+        ui.set_rate_names(ModelRc::new(VecModel::from(
+            <Rate as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
+
+        let apply_palette = |theme: crate::Theme| {
+            let colors = theme.colors();
+            let palette = ui.global::<Theme>();
+            palette.set_c1(rgb(colors[0])); palette.set_c2(rgb(colors[1])); palette.set_c3(rgb(colors[2]));
+            palette.set_hi(rgb(colors[3])); palette.set_bg1(rgb(colors[4])); palette.set_bg2(rgb(colors[5])); palette.set_bg3(rgb(colors[6]));
+            palette.set_surface(rgb(colors[7])); palette.set_control(rgb(colors[8])); palette.set_control_hover(rgb(colors[9]));
+            palette.set_text(rgb(colors[10])); palette.set_text_muted(rgb(colors[11])); palette.set_border(rgb(colors[12]));
+            palette.set_cell_off(rgb(colors[13])); palette.set_on_accent(rgb(colors[14]));
+            ui.global::<FocusRing>().set_color(rgb(colors[3]));
+            ui.set_theme_index(theme.to_index() as i32);
+        };
+        apply_palette(crate::Theme::Forest);
+
+        // A short phrase in the history, phase-locked to the current loop.
+        let mut events = Vec::new();
+        let mut t = 0u64;
+        for i in 0..40u64 {
+            let note = 48 + [0u8, 4, 7, 12, 7, 4][(i % 6) as usize];
+            events.push(crate::history::Ev { t_ms: t, note, vel: 40 + (i % 5) as u8 * 20, on: true, cents: 0.0 });
+            events.push(crate::history::Ev { t_ms: t + 190, note, vel: 0, on: false, cents: 0.0 });
+            t += 260;
+        }
+        let now = 260 * 6 + 780;
+        let roll = crate::history::build_with_grid(&mut events, now, 4000, 800.0, 200.0, None, None);
+        ui.set_history_bg(roll.bg.as_str().into());
+        ui.set_history_bg_bars(roll.bg_bars.as_str().into());
+        ui.set_history_grid(roll.grid.as_str().into());
+        ui.set_history_grid_steps(roll.grid_steps.as_str().into());
+        ui.set_history_grid_beats(roll.grid_beats.as_str().into());
+        ui.set_history_grid_bars(roll.grid_bars.as_str().into());
+        ui.set_history_notes(roll.notes.as_str().into());
+        ui.set_history_notes_mid(roll.notes_mid.as_str().into());
+        ui.set_history_notes_hard(roll.notes_hard.as_str().into());
+        ui.set_history_lo(roll.lo);
+        ui.set_history_hi(roll.hi);
+        ui.set_history_ruler(ModelRc::new(VecModel::from(
+            (roll.lo..roll.hi)
+                .step_by(12)
+                .map(|note| SharedString::from(note_label(note)))
+                .collect::<Vec<_>>(),
+        )));
+        ui.set_history_range(format!("{} – {}", note_label(roll.lo), note_label(roll.hi - 1)).into());
+        let view = view::build(gen_key.kind, &pattern, pattern.steps, 10, p.root.value(), gen_key.osc_wave);
+        push_view(&ui, &view, &Mutex::new(Vec::<LinkMark>::new()));
+        let loop_cache = Mutex::new(LoopCache::default());
+        let loop_pitch = p.pitch_values_base();
+        push_loop(&ui, &p, &pattern, &loop_pitch, &gen_key, &loop_cache);
+        ui.set_current_step(10);
+        ui.show().unwrap();
+
+        let dir = std::env::temp_dir().join("nelody-seq-stills");
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut buffer = vec![slint::Rgb8Pixel::new(0, 0, 0); (WIDTH * HEIGHT) as usize];
+        let mut shot = |name: &str| {
+            slint::platform::update_timers_and_animations();
+            window.draw_if_needed(|renderer| { renderer.render(&mut buffer, WIDTH as usize); });
+            let path = dir.join(format!("{name}.ppm"));
+            let mut out = std::io::BufWriter::new(std::fs::File::create(&path).unwrap());
+            write!(out, "P6\n{WIDTH} {HEIGHT}\n255\n").unwrap();
+            for px in &buffer { out.write_all(&[px.r, px.g, px.b]).unwrap(); }
+        };
+
+        shot("default");
+        ui.set_view_mode(1);
+        ui.set_edit_mode(1);
+        ui.set_loop_cursor_step(4);
+        ui.set_loop_cursor_note(60);
+        ui.set_loop_cursor_visible(true);
+        shot("loop");
+        ui.set_edit_mode(8);
+        shot("loop-pitch");
+        ui.set_edit_menu_open(true);
+        shot("loop-menu");
+        ui.set_edit_menu_open(false);
+        ui.set_edit_mode(0);
+        ui.set_view_mode(0);
+        ui.set_mode_menu_open(true);
+        ui.set_mode_menu_x(50.0);
+        ui.set_mode_menu_y(76.0);
+        shot("menu");
+        ui.set_mode_menu_open(false);
+        ui.set_mode_menu_y(560.0);
+        ui.set_settings_open(true);
+        ui.set_settings_x(560.0);
+        shot("settings");
+        ui.set_settings_open(false);
+        ui.set_settings_x(WIDTH as f32);
+        ui.set_view_mode(1);
+        ui.set_edit_mode(1);
+        shot("edit-notes");
+        ui.set_edit_mode(8);
+        shot("edit-pitch");
+        ui.set_edit_mode(7);
+        shot("edit-gate");
+        ui.set_edit_mode(0);
+        ui.set_view_mode(0);
+        ui.set_scope_menu_open(true);
+        ui.set_scope_menu_x(253.0);
+        ui.set_scope_menu_y(74.0);
+        shot("scope");
+        ui.set_scope_menu_open(false);
+        ui.set_tuning_open(true);
+        shot("scale");
+        ui.set_tuning_open(false);
+        ui.set_rate_menu_open(true);
+        shot("rate");
+        ui.set_rate_menu_open(false);
+        ui.set_mode(8);
+        ui.set_mode_group(Mode::from_index(8).group().rank() as i32);
+        shot("markov");
+        ui.set_mode(7);
+        ui.set_mode_group(Mode::from_index(7).group().rank() as i32);
+        shot("cellular");
+        ui.set_mode(9);
+        ui.set_mode_group(Mode::from_index(9).group().rank() as i32);
+        shot("oscillator");
+        ui.set_mode(0);
+        ui.set_mode_group(0);
+        apply_palette(crate::Theme::Sketchbook);
+        shot("amber");
+        apply_palette(crate::Theme::Neon);
+        shot("ice");
+        apply_palette(crate::Theme::Lava);
+        ui.set_mode(0);
+        ui.set_mode_group(0);
+        shot("magenta");
+        apply_palette(crate::Theme::Forest);
+        shot("cyan");
+        ui.set_mode(14);
+        ui.set_mode_group(Mode::from_index(14).group().rank() as i32);
+        shot("acid");
+        println!("wrote stills to {}", dir.display());
     }
 
     /// `ui/shared.slint` is duplicated verbatim in nrum seq and nelody seq. Editing it must be a

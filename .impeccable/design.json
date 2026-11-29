@@ -1,420 +1,494 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-12T22:16:20+00:00",
+  "generatedAt": "2026-11-29T18:25:36Z",
   "title": "Design System: nelody seq",
   "extensions": {
     "colorMeta": {
-      "lime-signal": {
+      "phosphor-amber": {
+        "role": "secondary",
+        "displayName": "Phosphor Amber",
+        "canonical": "#ffb44f",
+        "tonalRamp": [
+          "#3c2507",
+          "#774809",
+          "#b66b07",
+          "#f98f01",
+          "#f9a93e",
+          "#f6c37e",
+          "#f8ddba",
+          "#fdf8f2"
+        ],
+        "purpose": "The warm stock; same roles as cyan under the Amber theme."
+      },
+      "phosphor-ice": {
+        "role": "secondary",
+        "displayName": "Phosphor Ice",
+        "canonical": "#0b6b63",
+        "tonalRamp": [
+          "#0c3733",
+          "#136c65",
+          "#17a69a",
+          "#18e2d1",
+          "#50e8db",
+          "#89ebe3",
+          "#c0f2ee",
+          "#f3fcfb"
+        ],
+        "purpose": "The light stock; ink inverts to deep teal for contrast."
+      },
+      "phosphor-magenta": {
+        "role": "secondary",
+        "displayName": "Phosphor Magenta",
+        "canonical": "#ff6bd6",
+        "tonalRamp": [
+          "#3c072d",
+          "#770958",
+          "#b60785",
+          "#f901b4",
+          "#f93ec5",
+          "#f67ed5",
+          "#f8bae7",
+          "#fdf2fa"
+        ],
+        "purpose": "The hot stock; same grammar, different phosphor."
+      },
+      "phosphor-cyan": {
         "role": "primary",
-        "displayName": "Lime Signal",
-        "canonical": "#bef264",
+        "displayName": "Phosphor Cyan",
+        "canonical": "#6ff7d4",
         "tonalRamp": [
-          "#2c3b12",
-          "#507019",
-          "#77ab1b",
-          "#9de81c",
-          "#b4eb57",
-          "#cbeb93",
-          "#e3f2ca",
-          "#f4f9eb"
-        ]
+          "#0a392d",
+          "#0f7158",
+          "#10ad84",
+          "#0eecb3",
+          "#48efc4",
+          "#84f0d4",
+          "#bdf4e6",
+          "#f2fcfa"
+        ],
+        "purpose": "The default signal: active rail mark, fader fill, live history notes."
       },
-      "chord-green": {
-        "role": "primary",
-        "displayName": "Chord Green",
-        "canonical": "#22c55e",
+      "signal-blue": {
+        "role": "secondary",
+        "displayName": "Signal Blue",
+        "canonical": "#5aa8ff",
         "tonalRamp": [
-          "#153822",
-          "#21693b",
-          "#27a054",
-          "#2dd76c",
-          "#63de90",
-          "#9ae4b6",
-          "#cdefd9",
-          "#ecf8f1"
-        ]
+          "#07203c",
+          "#093d77",
+          "#075ab6",
+          "#0176f9",
+          "#3e96f9",
+          "#7eb7f6",
+          "#bad7f8",
+          "#f2f7fd"
+        ],
+        "purpose": "Slide connectors, phase fill and secondary signal structures."
       },
-      "teal-third": {
-        "role": "primary",
-        "displayName": "Teal Third",
-        "canonical": "#0d9488",
+      "signal-yellow": {
+        "role": "tertiary",
+        "displayName": "Signal Amber",
+        "canonical": "#ffc45c",
         "tonalRamp": [
-          "#123b37",
-          "#1a7068",
-          "#1cab9e",
-          "#1de7d5",
-          "#57eadd",
-          "#93ebe3",
-          "#caf2ee",
-          "#ebf9f8"
-        ]
+          "#3c2807",
+          "#774f09",
+          "#b67707",
+          "#f99f01",
+          "#f9b53e",
+          "#f6cb7e",
+          "#f8e1ba",
+          "#fdf9f2"
+        ],
+        "purpose": "Current-loop outline and modulation bands."
       },
-      "focus-orange": {
-        "role": "primary",
-        "displayName": "Focus Orange",
-        "canonical": "#fb923c",
+      "attention-red": {
+        "role": "tertiary",
+        "displayName": "Attention Red",
+        "canonical": "#ff5d45",
         "tonalRamp": [
-          "#3e240f",
-          "#764013",
-          "#b55b12",
-          "#f6770e",
-          "#f5984d",
-          "#f1ba8d",
-          "#f5dcc7",
-          "#faf1ea"
-        ]
+          "#3c0e07",
+          "#771709",
+          "#b61d07",
+          "#f92101",
+          "#f9563e",
+          "#f68e7e",
+          "#f8c2ba",
+          "#fdf3f2"
+        ],
+        "purpose": "Playhead, current step, manual pitch, GATE snap and destructive action."
       },
-      "chamber-deep": {
+      "field-black": {
         "role": "neutral",
-        "displayName": "Chamber Deep",
-        "canonical": "#0d1712",
+        "displayName": "Field Black",
+        "canonical": "#071012",
         "tonalRamp": [
-          "#1f2d26",
-          "#375345",
-          "#4c7b63",
-          "#61a482",
-          "#88b9a1",
-          "#b1cebf",
-          "#d7e4de",
-          "#f0f5f2"
-        ]
+          "#16292d",
+          "#284f58",
+          "#387785",
+          "#46a0b4",
+          "#72b6c5",
+          "#a0cbd5",
+          "#cbe1e6",
+          "#f5f9fa"
+        ],
+        "purpose": "The window ground."
       },
-      "chamber-moss": {
+      "field-surface": {
         "role": "neutral",
-        "displayName": "Chamber Moss",
-        "canonical": "#111b15",
+        "displayName": "Field Surface",
+        "canonical": "#081416",
         "tonalRamp": [
-          "#212c25",
-          "#395143",
-          "#507760",
-          "#679d7d",
-          "#8db59d",
-          "#b3cbbd",
-          "#d8e3dd",
-          "#f0f4f2"
-        ]
+          "#152a2d",
+          "#265259",
+          "#357c87",
+          "#43a6b7",
+          "#70bbc7",
+          "#9eced6",
+          "#cae3e7",
+          "#f5f9fa"
+        ],
+        "purpose": "The phase field and signal band."
       },
-      "chamber-teal": {
+      "field-control": {
         "role": "neutral",
-        "displayName": "Chamber Teal",
-        "canonical": "#0e1b19",
+        "displayName": "Field Control",
+        "canonical": "#0b1719",
         "tonalRamp": [
-          "#1e2e2c",
-          "#355550",
-          "#487e76",
-          "#5ca89c",
-          "#85bcb4",
-          "#afd0cb",
-          "#d6e5e3",
-          "#f0f5f4"
-        ]
+          "#17282b",
+          "#2a4f55",
+          "#3c7780",
+          "#4d9fad",
+          "#77b6c0",
+          "#a3cbd2",
+          "#cde1e5",
+          "#f5f9fa"
+        ],
+        "purpose": "Control ground."
       },
-      "surface": {
+      "field-hover": {
         "role": "neutral",
-        "displayName": "Surface",
-        "canonical": "#101e17",
+        "displayName": "Field Hover",
+        "canonical": "#13272a",
         "tonalRamp": [
-          "#1f2e26",
-          "#355545",
-          "#4a7d63",
-          "#5da782",
-          "#86bba1",
-          "#afcfbf",
-          "#d7e5de",
-          "#f0f5f2"
-        ]
+          "#17292b",
+          "#2b4f54",
+          "#3d777f",
+          "#4ea0ac",
+          "#78b6bf",
+          "#a3cbd1",
+          "#cde1e4",
+          "#f5f9f9"
+        ],
+        "purpose": "Hover ground for controls and rows."
       },
-      "control": {
+      "ink": {
         "role": "neutral",
-        "displayName": "Control",
-        "canonical": "#1b2c23",
+        "displayName": "Ink",
+        "canonical": "#d7f4ec",
         "tonalRamp": [
-          "#202c26",
-          "#395144",
-          "#4f7862",
-          "#659f80",
-          "#8cb69f",
-          "#b3ccbf",
-          "#d8e4de",
-          "#f0f4f2"
-        ]
+          "#123028",
+          "#205f4e",
+          "#2d9075",
+          "#36c49d",
+          "#66d1b3",
+          "#98dcc9",
+          "#c7eae1",
+          "#f4fbf9"
+        ],
+        "purpose": "Values and primary text."
       },
-      "control-hover": {
+      "ink-muted": {
         "role": "neutral",
-        "displayName": "Control Hover",
-        "canonical": "#2b4033",
+        "displayName": "Ink Muted",
+        "canonical": "#7f9a9b",
         "tonalRamp": [
-          "#212b25",
-          "#3b4f42",
-          "#53745f",
-          "#6a9a7c",
-          "#8fb29d",
-          "#b5cabd",
-          "#d9e2dd",
-          "#f1f4f2"
-        ]
+          "#1e2424",
+          "#394647",
+          "#546869",
+          "#6e8b8c",
+          "#90a6a7",
+          "#b3c1c2",
+          "#d5dcdd",
+          "#f7f8f8"
+        ],
+        "purpose": "Labels, legends and secondary text."
       },
-      "text": {
+      "rule": {
         "role": "neutral",
-        "displayName": "Text",
-        "canonical": "#e3ece5",
+        "displayName": "Rule",
+        "canonical": "#173034",
         "tonalRamp": [
-          "#222b24",
-          "#3b4f3f",
-          "#53745a",
-          "#6b9975",
-          "#90b197",
-          "#b5c9ba",
-          "#d9e2db",
-          "#f1f4f1"
-        ]
-      },
-      "text-muted": {
-        "role": "neutral",
-        "displayName": "Text Muted",
-        "canonical": "#93a89b",
-        "tonalRamp": [
-          "#242926",
-          "#3f4a44",
-          "#5a6d61",
-          "#758f7f",
-          "#97aa9e",
-          "#bac5be",
-          "#dbe0dd",
-          "#f1f3f2"
-        ]
-      },
-      "border": {
-        "role": "neutral",
-        "displayName": "Border",
-        "canonical": "#354b3e",
-        "tonalRamp": [
-          "#222a25",
-          "#3c4e43",
-          "#557261",
-          "#6d977e",
-          "#92b09e",
-          "#b6c8be",
-          "#dae2dd",
-          "#f1f4f2"
-        ]
+          "#17292b",
+          "#2a4f55",
+          "#3c7780",
+          "#4da0ad",
+          "#77b6c0",
+          "#a3cbd1",
+          "#cde1e5",
+          "#f5f9fa"
+        ],
+        "purpose": "1px divisions and outlines."
       },
       "cell-off": {
         "role": "neutral",
         "displayName": "Cell Off",
-        "canonical": "#16261d",
+        "canonical": "#06100f",
         "tonalRamp": [
-          "#202d25",
-          "#375343",
-          "#4d7a61",
-          "#62a27e",
-          "#89b89e",
-          "#b1cdbe",
-          "#d8e4dd",
-          "#f0f4f2"
-        ]
+          "#152d2b",
+          "#275954",
+          "#37867e",
+          "#44b5aa",
+          "#71c6be",
+          "#9fd5d0",
+          "#cbe7e4",
+          "#f5faf9"
+        ],
+        "purpose": "The empty loop ground."
       },
-      "on-accent": {
+      "on-phosphor": {
         "role": "neutral",
-        "displayName": "On Accent",
-        "canonical": "#0b0f14",
+        "displayName": "On Phosphor",
+        "canonical": "#071012",
         "tonalRamp": [
-          "#1f252d",
-          "#364354",
-          "#4b617c",
-          "#5f7ea5",
-          "#879eba",
-          "#b0bece",
-          "#d7dde5",
-          "#f0f2f5"
-        ]
+          "#16292d",
+          "#284f58",
+          "#387785",
+          "#46a0b4",
+          "#72b6c5",
+          "#a0cbd5",
+          "#cbe1e6",
+          "#f5f9fa"
+        ],
+        "purpose": "Text on a phosphor fill only."
       }
     },
     "typographyMeta": {
-      "display": {
-        "displayName": "Display",
-        "purpose": "Wordmark only."
+      "poster": {
+        "displayName": "Poster",
+        "purpose": "The active generator name only."
+      },
+      "mode": {
+        "displayName": "Mode",
+        "purpose": "The mode name in the banner."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Panel headings and the active generator name."
+        "purpose": "Settings headings and panel titles."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Generator description and settings prose."
+        "purpose": "Settings prose and support copy."
+      },
+      "help": {
+        "displayName": "Help",
+        "purpose": "The generator description in the rack."
+      },
+      "math": {
+        "displayName": "Math",
+        "purpose": "The live formula line."
+      },
+      "slider-label": {
+        "displayName": "Slider label",
+        "purpose": "The parameter name above each fader."
+      },
+      "slider-value": {
+        "displayName": "Slider value",
+        "purpose": "The parameter readout at the fader edge."
       },
       "value": {
         "displayName": "Value",
-        "purpose": "Parameter values, option labels, primary actions."
+        "purpose": "Readouts and menu rows."
       },
       "caption": {
         "displayName": "Caption",
-        "purpose": "Chips, controls, status, column headers."
+        "purpose": "Legends and group labels."
       },
-      "dense": {
-        "displayName": "Dense",
-        "purpose": "Axis labels inside geometry that cannot grow."
+      "label": {
+        "displayName": "Label",
+        "purpose": "Fader labels, tuning labels, rail numbers and status."
       }
     },
     "shadows": [
       {
         "name": "popover",
-        "value": "drop-shadow(0 3px 12px #00000055)",
-        "purpose": "Anchored menus and pickers."
+        "value": "drop-shadow(0 3px 12px #00000066)",
+        "purpose": "Anchored menus, pickers and the scope popover."
       },
       {
         "name": "drawer",
-        "value": "drop-shadow(0 4px 16px #00000055)",
-        "purpose": "Settings and edge-anchored surfaces."
+        "value": "drop-shadow(0 4px 16px #00000066)",
+        "purpose": "The Settings drawer."
+      },
+      {
+        "name": "scrim",
+        "value": "#00000066",
+        "purpose": "The dimming layer under modal surfaces."
       }
     ],
     "motion": [
       {
-        "name": "panel-slide",
+        "name": "bloom",
+        "value": "70ms ease-out in, 450ms ease-in-out out",
+        "purpose": "The one Generate answer across the phase field."
+      },
+      {
+        "name": "drawer-slide",
         "value": "140ms ease-in-out",
-        "purpose": "Settings drawer travel."
-      },
-      {
-        "name": "matrix-slide",
-        "value": "150ms ease-in-out",
-        "purpose": "Overlay panel travel."
-      },
-      {
-        "name": "generate-bloom-in",
-        "value": "70ms ease-out",
-        "purpose": "Generate's accent bloom arriving over the drawing."
-      },
-      {
-        "name": "generate-bloom-out",
-        "value": "450ms ease-in-out",
-        "purpose": "The same bloom leaving."
+        "purpose": "Settings drawer x."
       },
       {
         "name": "node-tween",
         "value": "120ms",
-        "purpose": "Panel nodes easing between pattern positions."
+        "purpose": "Plot node position changes."
+      },
+      {
+        "name": "menu-snap",
+        "value": "0ms",
+        "purpose": "Menus and popovers appear without easing."
       }
     ],
-    "breakpoints": []
+    "breakpoints": [
+      {
+        "name": "fixed",
+        "value": "860x840"
+      },
+      {
+        "name": "lfo-open",
+        "value": "860x934"
+      }
+    ]
   },
   "components": [
     {
-      "name": "Action Primary",
+      "name": "Generate",
       "kind": "button",
-      "refersTo": "action-primary",
-      "description": "The single primary action on screen; accent fill, darkest text.",
-      "html": "<button class=\"ds-action-primary\">GENERATE \u21bb</button>",
-      "css": ".ds-action-primary { background: #fb923c; color: #0b0f14; border: 0; border-radius: 5px;\n  width: 112px; height: 30px; font: 700 11px system-ui, sans-serif; letter-spacing: 0.02em; cursor: pointer; }\n.ds-action-primary:hover { box-shadow: 0 0 0 2px {c1} inset; }\n.ds-action-primary:focus-visible { outline: 1px solid #fb923c; outline-offset: 3px; }"
+      "refersTo": "action-generate",
+      "description": "The single primary action: 1px phosphor outline, transparent ground, phosphor key.",
+      "html": "<button class=\"ds-generate\"><span>GENERATE</span><i class=\"ds-generate-block\">→</i></button>",
+      "css": ".ds-generate{display:flex;align-items:center;justify-content:space-between;width:180px;height:30px;padding:0 2px 0 11px;background:transparent;color:#6ff7d4;border:1px solid #6ff7d4;border-radius:0;font:700 9px system-ui,sans-serif;letter-spacing:.18em;cursor:pointer} .ds-generate:hover{background:#6ff7d4;color:#071012} .ds-generate-block{display:flex;align-items:center;justify-content:center;width:31px;height:24px;background:#6ff7d4;color:#071012;font-size:14px;font-style:normal} .ds-generate:focus-visible{outline:1px solid #ff5d45;outline-offset:1px}"
     },
     {
-      "name": "Action Secondary",
+      "name": "Secondary action",
       "kind": "button",
       "refersTo": "action-secondary",
-      "description": "Quiet sibling beside the primary; control fill, full-tone text.",
-      "html": "<button class=\"ds-action-secondary\">RANDOMIZE</button>",
-      "css": ".ds-action-secondary { background: #1b2c23; color: #e3ece5; border: 0; border-radius: 5px;\n  width: 112px; height: 30px; font: 400 11px system-ui, sans-serif; cursor: pointer; }\n.ds-action-secondary:hover { background: #2b4033; }\n.ds-action-secondary:focus-visible { outline: 1px solid #fb923c; outline-offset: 3px; }"
+      "description": "A quiet outline action beside Generate; hover raises the label to ink.",
+      "html": "<button class=\"ds-secondary\">RANDOMIZE</button>",
+      "css": ".ds-secondary{width:104px;height:30px;background:transparent;color:#7f9a9b;border:1px solid #173034;border-radius:0;font:400 9px system-ui,sans-serif;letter-spacing:.14em;cursor:pointer} .ds-secondary:hover{color:#d7f4ec;background:#13272a} .ds-secondary:focus-visible{outline:1px solid #ff5d45;outline-offset:1px}"
     },
     {
-      "name": "Toggle Chip",
-      "kind": "chip",
-      "refersTo": "chip-toggle",
-      "description": "State chip: neutral fill when off, tinted fill with on-accent text when on.",
-      "html": "<button class=\"ds-chip ds-chip--on\">FOLLOW: ON</button>",
-      "css": ".ds-chip { background: #1b2c23; color: #e3ece5; border: 0; border-radius: 3px;\n  height: 24px; padding: 0 12px; font: 400 10px system-ui, sans-serif; cursor: pointer; }\n.ds-chip:hover { background: #2b4033; }\n.ds-chip--on { background: {c1}; color: #0b0f14; }\n.ds-chip:focus-visible { outline: 1px solid #fb923c; outline-offset: 2px; }"
+      "name": "Function key",
+      "kind": "button",
+      "refersTo": "function-key",
+      "description": "24px rectangular key in the strip; active toggles fill with the stock phosphor.",
+      "html": "<button class=\"ds-key\">EDIT</button>",
+      "css": ".ds-key{height:24px;min-width:24px;padding:0 8px;background:#0b1719;color:#d7f4ec;border:0;border-bottom:1px solid #173034;font:400 9px system-ui,sans-serif;letter-spacing:.08em;cursor:pointer} .ds-key:hover{background:#13272a} .ds-key.on{background:#6ff7d4;color:#071012;border-bottom-color:#6ff7d4} .ds-key:focus-visible{outline:1px solid #ff5d45;outline-offset:-1px}"
     },
     {
-      "name": "Parameter Row",
-      "kind": "custom",
-      "refersTo": "slider-row",
-      "description": "The signature control: a 25px slot with a left-anchored fill and label/value printed on top.",
-      "html": "<div class=\"ds-param\"><span>Density</span><span>65%</span><i style=\"width:65%\"></i></div>",
-      "css": ".ds-param { position: relative; display: flex; align-items: center; justify-content: space-between;\n  height: 25px; padding: 0 8px; border-radius: 4px; background: #1b2c23; overflow: hidden;\n  font: 400 11px system-ui, sans-serif; color: #e3ece5; }\n.ds-param i { position: absolute; inset: 0 auto 0 0; background: {c1}; opacity: 0.3; }\n.ds-param span { position: relative; }\n.ds-param:hover { box-shadow: 0 0 0 1px #354b3e inset; }"
-    },
-    {
-      "name": "Panel Card",
-      "kind": "card",
-      "refersTo": "card-panel",
-      "description": "Scrollable or grouped surface one step above the chamber.",
-      "html": "<div class=\"ds-card\"><strong>MODULATION</strong><p>Card body text sits at 11px muted.</p></div>",
-      "css": ".ds-card { background: #101e17; color: #e3ece5; border: 1px solid #354b3e; border-radius: 4px; padding: 8px; }\n.ds-card strong { display: block; font: 700 10px system-ui, sans-serif; letter-spacing: 0.5px; color: #93a89b; }\n.ds-card p { margin: 6px 0 0; font: 400 11px system-ui, sans-serif; color: #93a89b; }"
-    },
-    {
-      "name": "Numeric Field",
+      "name": "Fader row",
       "kind": "input",
-      "refersTo": "field-input",
-      "description": "Typed value entry; replaces the row interior while active.",
-      "html": "<input class=\"ds-input\" value=\"256\" />",
-      "css": ".ds-input { background: #1b2c23; color: #e3ece5; border: 1px solid #354b3e; border-radius: 4px;\n  height: 25px; padding: 0 8px; font: 400 11px system-ui, sans-serif; text-align: right; width: 120px; }\n.ds-input:focus { outline: none; border-color: #fb923c; box-shadow: 0 0 0 1px #fb923c inset; }"
+      "refersTo": "fader-row",
+      "description": "A parameter as a measured line: label and value above a 4px rail with one square handle.",
+      "html": "<div class=\"ds-fader\"><div class=\"ds-fader-top\"><span>DENSITY</span><b>70%</b></div><div class=\"ds-fader-rail\"><i style=\"width:70%\"></i><u style=\"left:70%\"></u></div></div>",
+      "css": ".ds-fader{width:210px;height:27px;color:#d7f4ec;font:400 11px system-ui,sans-serif;cursor:ew-resize} .ds-fader-top{display:flex;justify-content:space-between;align-items:baseline} .ds-fader-top span{color:#7f9a9b;font-size:9px;letter-spacing:.08em} .ds-fader-top b{font-weight:400;font-size:13px;font-variant-numeric:tabular-nums} .ds-fader-rail{position:relative;height:4px;margin-top:5px;background:#173034} .ds-fader-rail i{display:block;height:4px;background:#6ff7d4} .ds-fader-rail u{position:absolute;top:-3px;width:10px;height:10px;background:#6ff7d4;text-decoration:none;transform:translateX(-5px)} .ds-fader:hover .ds-fader-top b{color:#6ff7d4}"
     },
     {
-      "name": "Tuning Chip",
+      "name": "Counter readout",
+      "kind": "input",
+      "refersTo": "counter-readout",
+      "description": "The two utility-footer counts: 9px caption over a 22px count on one hairline.",
+      "html": "<div class=\"ds-counter\"><span>RANDOMIZE AFTER</span><b>0</b></div>",
+      "css": ".ds-counter{width:160px;height:32px;border-bottom:1px solid #173034;color:#d7f4ec;font:300 22px system-ui,sans-serif;cursor:ew-resize} .ds-counter span{display:block;color:#7f9a9b;font:400 9px system-ui,sans-serif;letter-spacing:.08em;line-height:11px} .ds-counter b{font-weight:300;font-variant-numeric:tabular-nums;line-height:21px}"
+    },
+    {
+      "name": "Tuning field",
+      "kind": "input",
+      "refersTo": "tuning-field",
+      "description": "A two-line outlined field; active toggles invert to a phosphor block.",
+      "html": "<button class=\"ds-field\"><span>ROOT</span><b>C</b></button>",
+      "css": ".ds-field{width:88px;height:28px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;padding:0 6px;background:transparent;border:1px solid #173034;border-radius:0;color:#d7f4ec;font:400 11px system-ui,sans-serif;cursor:pointer} .ds-field span{color:#7f9a9b;font-size:9px;letter-spacing:.08em} .ds-field b{font-weight:400} .ds-field:hover{border-color:#d7f4ec} .ds-field.on{background:#6ff7d4;color:#071012;border-color:#6ff7d4} .ds-field.on span{color:#071012} .ds-field:focus-visible{outline:1px solid #ff5d45;outline-offset:1px}"
+    },
+    {
+      "name": "Generator rail tick",
+      "kind": "nav",
+      "refersTo": "rail-tick",
+      "description": "One numbered entry in the 34px generator index; the active tick is a phosphor block.",
+      "html": "<div class=\"ds-rail\"><div class=\"ds-rail-row\">01</div><div class=\"ds-rail-row on\">02</div><div class=\"ds-rail-row\">03</div></div>",
+      "css": ".ds-rail{width:34px;background:#071012;border-right:1px solid #173034;font:400 9px system-ui,sans-serif} .ds-rail-row{height:17px;display:flex;align-items:center;justify-content:center;color:#7f9a9b;border-top:1px solid #173034;letter-spacing:.08em;cursor:pointer} .ds-rail-row:hover{color:#d7f4ec} .ds-rail-row.on{background:#6ff7d4;color:#071012;border-top-color:transparent}"
+    },
+    {
+      "name": "Signal band",
       "kind": "custom",
-      "refersTo": "tuning-chip",
-      "description": "One slot of the tuning strip: label above, value centred, three-part grammar.",
-      "html": "<div class=\"ds-tune\"><span>SCALE</span><strong>Minor</strong></div>",
-      "css": ".ds-tune { display: flex; flex-direction: column; justify-content: center; height: 28px;\n  padding: 0 8px; border-radius: 4px; background: #1b2c23; color: #e3ece5; font: 400 11px system-ui, sans-serif; }\n.ds-tune span { font: 700 9px system-ui, sans-serif; letter-spacing: 0.5px; color: #93a89b; }\n.ds-tune:hover { background: #2b4033; }"
+      "refersTo": "signal-band",
+      "description": "HISTORY and LOOP: hairline grid, phosphor bars, a 54px piano gutter and a red playhead. The viewbox fills the band at every zoom.",
+      "html": "<div class=\"ds-band\"><div class=\"ds-band-keys\"></div><div class=\"ds-band-grid\"></div><i class=\"ds-note n1\"></i><i class=\"ds-note n2\"></i><i class=\"ds-note n3\"></i><i class=\"ds-play\"></i></div>",
+      "css": ".ds-band{position:relative;width:420px;height:180px;background:#081416;overflow:hidden} .ds-band-keys{position:absolute;left:0;top:0;bottom:0;width:54px;background:repeating-linear-gradient(0deg,#0b1719 0 12px,#173034 12px 13px)} .ds-band-grid{position:absolute;left:58px;right:0;top:0;bottom:0;background:repeating-linear-gradient(0deg,transparent 0 36px,#173034 36px 37px),repeating-linear-gradient(90deg,transparent 0 78px,#173034 78px 79px)} .ds-note{position:absolute;height:5px;background:#6ff7d4} .ds-note.n1{left:60%;top:40px;width:34px} .ds-note.n2{left:40%;top:76px;width:52px;opacity:.72} .ds-note.n3{left:20%;top:104px;width:28px;opacity:.5} .ds-play{position:absolute;right:26px;top:0;bottom:0;width:2px;background:#ff5d45}"
+    },
+    {
+      "name": "Settings row",
+      "kind": "input",
+      "refersTo": "tuning-field",
+      "description": "A settings field: 9px label over an 11px value, with stepper keys.",
+      "html": "<div class=\"ds-setting\"><span>MAX STEPS</span><b>256</b><i class=\"ds-step minus\">−</i><i class=\"ds-step plus\">+</i></div>",
+      "css": ".ds-setting{position:relative;width:240px;height:26px;border:1px solid #173034;background:transparent;color:#d7f4ec;font:400 11px system-ui,sans-serif} .ds-setting span{position:absolute;left:6px;top:1px;color:#7f9a9b;font-size:9px;letter-spacing:.08em} .ds-setting b{position:absolute;left:6px;bottom:1px;font-weight:400} .ds-step{position:absolute;top:7px;font-style:normal;color:#d7f4ec;font-size:12px} .ds-step.minus{right:26px} .ds-step.plus{right:8px} .ds-setting:hover{border-color:#d7f4ec}"
     }
   ],
   "narrative": {
-    "northStar": "The Signal Observatory",
-    "overview": "nelody seq watches a melody walk. The Tonnetz diamond, the pitch roll and the tuning strip are the observable objects; the surrounding chrome is the housing that keeps them readable. Where its percussive sibling draws a rosette of pulses, this one draws a path through harmonic space and a history of the notes it produced. Both share one chamber, one type system and one control language, because they are two instruments in the same rack. The surface is sparser than nrum seq by geometry: a fixed 860x697 window, one drawing, six parameter rows, a tuning strip and a roll that is allowed to hold real air. That air is intentional. The roll is where the user reads the melody, so it gets the largest single region and the fewest marks inside it.",
+    "northStar": "The Phosphor Field",
+    "overview": "**Creative North Star: \"The Phosphor Field\"**\n\nnelody seq is a field instrument, not a dashboard and not a catalogue. The window is a dark\nmeasurement surface: a narrow tick rail on the left, one live phase field, a rack of measured\nparameter faders, and a signal band along the foot that records what the algorithm produced. The\nphosphor is the only saturated light in the room; the rest is graphite, hairline rules and measured\ntype.\n\nThe fixed 860×840 instrument is divided by work, not by cards: a 34px generator tick rail, a 58px\ntwo-row header, a 318px phase field beside a 470px parameter rack, a 24px function strip, the\nsignal band and a 34px utility footer over one status strip. The field owns the air. The rack is\ndeliberately dense; it is read down the column like an instrument panel, not scanned like a\ndashboard.",
     "keyCharacteristics": [
-      "Green chamber with a three-hue signal ramp and a single warm focus accent.",
-      "Fixed 860x697 coordinate space; the roll is the largest region and stays uncluttered.",
-      "The same job-named type scale as nrum seq, 9-14px, weight and tone carrying hierarchy.",
-      "Flat surfaces; depth from tonal layering, shadows only on overlays.",
-      "Two authored differentiators: the Tonnetz drawing and the tuning strip."
+      "Cyan field, cyan phosphor, one attention red, one signal amber.",
+      "A 34px tick rail of thirty generator marks; the active mark is a phosphor block.",
+      "One large phase field, one two-column scrollable fader rack, one persistence band.",
+      "0px corners; circles only for plot nodes.",
+      "Four phosphor stocks: Cyan (default), Amber, Ice, Magenta."
     ],
     "rules": [
       {
-        "name": "The One Reading Rule",
-        "section": "colors",
-        "body": "At rest, a screen carries the roll in lime, the drawing in green and teal, and one primary action in focus orange. Everything else is neutral."
+        "name": "The One Phosphor Rule",
+        "body": "The active generator, the live note, the current step and the played",
+        "section": "colors"
       },
       {
-        "name": "The Signal Not Decor Rule",
-        "section": "colors",
-        "body": "A saturated colour encodes a note, a harmonic relationship, or a state the user can act on. Otherwise it is a bug."
+        "name": "The Measured Line Rule",
+        "body": "A parameter is a line with a value and one handle, not a slider card.",
+        "section": "colors"
       },
       {
-        "name": "The Two-Tone Rule",
-        "section": "typography",
-        "body": "A label and its value share a row and differ in tone, not size."
+        "name": "The Engraved Caps Rule",
+        "body": "Small text is set with positive tracking and muted ink, never made",
+        "section": "typography"
       },
       {
-        "name": "The 9px Floor Rule",
-        "section": "typography",
-        "body": "9px is for labels inside geometry that cannot grow \u2014 the pitch ruler above all. A control label at 9px is a layout failure."
+        "name": "The Tabular Rule",
+        "body": "Every changing value is set in tabular figures and aligned left under its",
+        "section": "typography"
       },
       {
         "name": "The Flat-At-Rest Rule",
-        "section": "elevation",
-        "body": "No surface inside the panel carries a shadow."
-      },
-      {
-        "name": "The Solid State Rule",
-        "section": "colors",
-        "body": "A state fill is the accent at full opacity. A tint behind a label drops it below 4.5:1 in at least one theme; the tint is the defect, not the hue."
+        "body": "No working surface carries a shadow. An overlay may float; a field may",
+        "section": "elevation & depth"
       },
       {
         "name": "The One Bloom Rule",
-        "section": "elevation",
-        "body": "Motion has exactly one moment. Generate answers with a single accent bloom across the panel: 70ms to arrive, 450ms to leave. Nothing else in the chrome eases; state changes land on contact."
+        "body": "Motion has one authored moment: Generate answers with a phosphor flash",
+        "section": "elevation & depth"
       }
     ],
     "dos": [
-      "Do keep saturated colour for notes, harmonic relationships and state only.",
-      "Do place controls in the fixed 860x697 space rather than adding breakpoints to the main panel.",
-      "Do use 3-4px radii, 1px low-contrast borders, and fills to indicate identity.",
-      "Do let the roll hold real air; it is read, not filled.",
-      "Do keep the tuning strip's four controls on one height and one label tone."
+      "keep the four stocks as phosphor changes on one field system; the control order never moves.",
+      "keep one phase field, one fader rack and one signal band as the three objects that justify",
+      "put every parameter on a measured line with a label, value and handle.",
+      "use phosphor for state and red for time, hand edits and destructive action.",
+      "keep the 860×840 frame, the 34px rail, the 318/470 work split and the piano-key gutter.",
+      "draw icons as 1px paths; the caret is the only typographic glyph in a control.",
+      "keep the 9px functional floor; abbreviate before going smaller."
     ],
     "donts": [
-      "Don't use gradients as fills, glows, or glass. The one gradient is the accent ramp that marks a selected row, parameter or tuning chip; it never appears as decoration.",
-      "Don't build a dark web dashboard: no purple, no translucent cards, no pills, no emoji labels.",
-      "Don't imitate a generic DAW: no brushed metal, no knobs, no tabbed preferences, no stock widget styling.",
-      "Don't build a sci-fi HUD: no scanlines, no neon wireframes, no hex grids, no idle telemetry.",
-      "Don't raise functional labels above 11px to create hierarchy; use weight and tone, and if that fails the layout is wrong."
+      "reintroduce cards, rounded panels, decorative gradients, glows, glass or faux print stock.",
+      "use a coloured border or a filled chip as decoration; colour must mean signal or time.",
+      "replace the per-mode phase geometry with a generic polygon or a stock chart.",
+      "add a play button, transport or second timeline; the host owns transport.",
+      "make the rail a full-width toolbar; it is an index, not a control surface.",
+      "let a popup open at a chip's width when its content is longer."
     ]
   }
 }

@@ -18,18 +18,20 @@ This project is intended for multi-agent development. Read `README.md`, `docs/AR
 
 ## MIDI editor
 
-The bottom roll is both the MIDI **history** and the per-step editor. It shows every emitted event
-right-to-left and overlays the current loop, phase-locked to the transport. The edit overlay is
-persisted project state (`src/edits.rs`) but never a host parameter and never touched from
-`process()` except through the plain `EditView` snapshot.
+The signal band has two views. **HISTORY** is the read-only MIDI record: every emitted event
+right-to-left, with the current loop phase-locked over it. **LOOP** is the editable piano-roll
+matrix: one left-to-right pass, step columns against pitch rows. `EDIT` enters LOOP; `HISTORY`
+returns. The edit overlay is persisted project state (`src/edits.rs`) but never a host parameter
+and never touched from `process()` except through the plain `EditView` snapshot.
 
-Per-step edits are display-space: hit/rest, probability, accent, ratchet, microtiming, gate
-length and absolute pitch. A length override replaces the global `Gate` for that step; `Slide`
-still holds to the next onset. A pitch override is an absolute MIDI note that bypasses the scale
-and its tuning cents; it travels through `Pattern.pitch_override` so the scheduler, export and
-roll ghost cannot disagree. The `PITCH` tool draws and transposes notes in the roll; right-click
-sets a rest. Zoom, stopped-clock panning and the length snap grid are editor-only view state. The
-roll follows the clock automatically and freezes while an edit mode is active.
+The LOOP modes are `OFF`, `HIT`, `PROB`, `ACC`, `CLR`, `RAT`, `TIME`, `GATE` and `PITCH`. Edits
+are display-space: hit/rest, probability, accent, ratchet, microtiming, gate length and absolute
+pitch. A length override replaces the global `Gate` for that step; `Slide` still holds to the next
+onset. A pitch override is an absolute MIDI note that bypasses the scale and its tuning cents; it
+travels through `Pattern.pitch_override` so the scheduler, export and the LOOP grid cannot
+disagree. `GATE` is a drag mode; `PITCH` draws, transposes and rests notes. Arrow keys move the
+LOOP cursor, Enter applies the active mode, and the status strip reports the cell. Zoom, pan,
+follow and the gate snap grid are editor-only view state.
 
 ## Change ownership
 
