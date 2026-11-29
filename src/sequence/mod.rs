@@ -50,7 +50,7 @@ pub(crate) use tent_map::mu_of as tent_mu;
 pub(crate) use tonnetz::TONNETZ_START;
 
 // The mode enum is the shared host parameter type: one list, one order, no mapping table.
-use crate::edits::{EditView, HIT_OFF, HIT_ON};
+use crate::edits::{EditView, HIT_OFF, HIT_ON, PITCH_AUTO};
 use crate::modes::Mode;
 
 /// Hard capacity for every pattern array; the host's `max_steps` ceiling can reach 1024.
@@ -194,6 +194,8 @@ pub struct Pattern {
     pub osc: (f32, f32),
     /// Logistic successor `f(orbit[i])`, stored per step because rotation and mirror reorder slots.
     pub orbit_next: [f32; MAX_STEPS],
+    /// Absolute MIDI-note override per display step; [`PITCH_AUTO`] follows the generator.
+    pub pitch_override: [u8; MAX_STEPS],
 }
 
 impl Default for Pattern {
@@ -228,6 +230,7 @@ impl Default for Pattern {
             map_param: 0.0,
             osc: (1.0, 0.0),
             orbit_next: [0.0; MAX_STEPS],
+            pitch_override: [PITCH_AUTO; MAX_STEPS],
         }
     }
 }
@@ -616,6 +619,9 @@ fn generate_impl(p: &GenParams, edits: Option<&EditView>) -> Pattern {
             if let Some(accent) = edits.accent_at(i) {
                 out.acc[i] = if hit { accent } else { 0.0 };
             }
+            if let Some(note) = edits.pitch_at(i) {
+                out.pitch_override[i] = note;
+            }
         }
     }
     out
@@ -652,6 +658,19 @@ mod tests {
             assert_eq!(a.steps, 16);
             assert!(a.hit[16..].iter().all(|h| !h), "{kind:?} wrote past steps");
         }
+    }
+
+    #[test]
+    fn manual_pitch_override_stays_on_the_display_step() {
+        let p = GenParams { steps: 4, rotate: 1, ..GenParams::default() };
+        let mut edits = EditView::default();
+        edits.pitch[0] = 60;
+        let out = generate_with(&p, &edits);
+        assert_eq!(out.pitch_override[0], 60);
+        assert_eq!(out.pitch_override[1], PITCH_AUTO);
+        assert_eq!(out.pitch_override[2], PITCH_AUTO);
+        let mirrored = generate_with(&GenParams { steps: 4, mirror: true, ..GenParams::default() }, &edits);
+        assert_eq!(mirrored.pitch_override[0], 60);
     }
 
     #[test]

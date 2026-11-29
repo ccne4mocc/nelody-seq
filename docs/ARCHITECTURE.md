@@ -158,6 +158,12 @@ Changing Max Steps or
 the clock rate clamps the history window instead of leaving an impossible value in place. A cent offset shifts the note inside its own
 row, so NTS pitches are visible as microtonal offsets.
 
+The range is computed from the recording **and** the current-loop ghost, so a fresh editor
+cannot clip a pattern that has not played yet, and snapped outward to whole octaves with a
+two-octave minimum. In `PITCH` edit mode one octave of padding is added above and below, and the
+build returns `Roll::hits` rectangles in the 800×200 viewbox so the editor can hit-test a ghost
+note instead of guessing a step from x alone.
+
 `history_overlay` adds a fourth path: the current loop projected backwards from the playhead, so
 a regeneration, a randomize or a transport jump shows up as a mismatch between the outline and
 the recorded notes. The projection is phase-locked to the audio thread: `process` stores
@@ -168,6 +174,17 @@ what actually played; the overlay is hidden while the clock is not advancing. Pa
 for events in the same millisecond, and a NoteOff whose NoteOn already fell out of the ring is
 ignored rather than synthesised from the window edge; either mistake drew phantom notes
 across the full width.
+
+## Editable pitch
+
+`EditStore` carries one absolute pitch byte per step (`PITCH_AUTO = 255` follows the generator).
+`generate_with()` copies non-auto values into `Pattern.pitch_override` in display space, after
+rotate and mirror, exactly like hit and accent. `pitch_for_values()` returns an override directly
+with zero cents: a hand-drawn note is a semitone target, not a scale degree, so changing Root,
+Scale or EDO does not move it and NTS does not detune it. `clear_cell` and `CLR ALL` remove it.
+Because the override lives in `Pattern`, the scheduler, MIDI export and the current-loop ghost all
+read it through the existing `pitch_for()` path without a second lookup. The roll's pitch range is
+frozen while `PITCH` mode is active so a drag cannot shift the rows under the pointer.
 
 ## MIDI export
 
@@ -321,6 +338,12 @@ variation comes from Generate, Randomize and the knobs.
   stay readable underneath. `MIRROR` and `INVERT` are ordinary horizontal text buttons stacked
   under `EDIT` in the left gutter, matching the edit button's width and styling. They no longer
   use rotated SVG label assets.
+- The edit row is `NOTES`, `PITCH`, `ADV`, then the advanced chips. `PITCH` draws on an empty
+  step (forces the hit on and writes an absolute note), transposes vertically on a ghost note
+  and sets a rest on right-click. It uses the cached `Roll::hits`, so the note under the pointer
+  wins over the x-to-step mapping; the range pad is one octave while it is active. A 2px orange
+  tick on the ghost marks a manual pitch; the status strip reports `PITCH <note> (manual)`.
+  Gates still resize horizontally in `NOTES`, so pitch and length never share a gesture.
 - The tuning row chips (Root/Scale/EDO/Oct/NTS) replace the drum-lane chips. The Scale chip
   opens a dropdown list under the row; the mode header opens the same kind of list under
   itself. EDO divisions sit in this row so custom equal divisions stay beside the scale, and

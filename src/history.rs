@@ -62,10 +62,27 @@ pub struct Roll {
     pub pattern: String,
     /// Slide connectors for the current-loop ghost (stroke in the UI).
     pub pattern_slides: String,
+    /// Small marks on ghost notes whose pitch was drawn by hand.
+    pub pattern_edited: String,
     /// The ghost occurrence(s) of one held step, outlined by the signal x-ray.
     pub probe: String,
+    /// Ghost notes in the 800x200 viewbox, for pointer hit-testing.
+    pub hits: Vec<NoteHit>,
     pub lo: i32,
     pub hi: i32,
+}
+
+/// One drawn ghost note in the roll's coordinate space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NoteHit {
+    pub step: usize,
+    pub note: u8,
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+    /// The pitch came from the manual overlay.
+    pub manual: bool,
 }
 
 /// One note of the current loop, already resolved through `pitch_for`.
@@ -77,6 +94,8 @@ pub struct Note {
     /// Hold length in steps.
     pub hold: f32,
     pub slide: bool,
+    /// The note's pitch is a manual override of the generator.
+    pub manual: bool,
 }
 
 /// Grid spacing used by the roll's time lines.
@@ -99,6 +118,10 @@ pub struct Overlay<'a> {
     pub swing_steps: f32,
     /// Step held by the signal x-ray, if any; its ghost outline is written to `Roll::probe`.
     pub probe: Option<usize>,
+    /// Extra semitones of range above and below the notes, for drawing outside the line.
+    pub pad: i32,
+    /// Frozen pitch range while the pointer is drawing; replaces the computed range.
+    pub range: Option<(i32, i32)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -108,6 +131,20 @@ struct Seg {
     note: u8,
     vel: u8,
     cents: f32,
+}
+
+/// Keep a drawn range inside the MIDI note range and at least two octaves tall.
+fn clamped_range(lo: i32, hi: i32) -> (i32, i32) {
+    let mut lo = lo.clamp(0, 104);
+    let mut hi = hi.clamp(24, 128);
+    if hi - lo < 24 {
+        hi = lo + 24;
+    }
+    if hi > 128 {
+        hi = 128;
+        lo = (hi - 24).max(0);
+    }
+    (lo, hi)
 }
 
 fn rect(s: &mut String, x0: f32, y0: f32, x1: f32, y1: f32) {
@@ -154,17 +191,32 @@ pub fn build_with_grid(
     }
     segs.retain(|s| s.end >= t_min && s.start <= now_ms as i64 + 50);
 
-    // Snap the drawn range outward to whole octaves.
-    let (mut lo, mut hi) = (48, 72);
-    if !segs.is_empty() {
-        let mn = segs.iter().map(|s| s.note as i32).min().unwrap();
-        let mx = segs.iter().map(|s| s.note as i32).max().unwrap();
-        lo = mn.div_euclid(12) * 12;
-        hi = (mx.div_euclid(12) + 1) * 12;
-        if hi - lo < 24 {
-            hi = lo + 24;
+    // The editable range has to cover the current loop as well as the recording; otherwise a
+    // fresh editor clips the ghost and the pointer cannot reach notes outside the history.
+    let mut mn = segs.iter().map(|s| s.note as i32).min();
+    let mut mx = segs.iter().map(|s| s.note as i32).max();
+    if let Some(o) = overlay {
+        for note in o.notes {
+            let n = note.note as i32;
+            mn = Some(mn.map_or(n, |v| v.min(n)));
+            mx = Some(mx.map_or(n, |v| v.max(n)));
         }
     }
+    let (lo, hi) = if let Some(range) = overlay.and_then(|o| o.range) {
+        clamped_range(range.0, range.1)
+    } else {
+        let (lo, hi) = match (mn, mx) {
+            (Some(mn), Some(mx)) => {
+                let pad = overlay.map_or(0, |o| o.pad.max(0));
+                (
+                    (mn - pad).div_euclid(12) * 12,
+                    ((mx + pad).div_euclid(12) + 1) * 12,
+                )
+            }
+            _ => (48, 72),
+        };
+        clamped_range(lo, hi)
+    };
     let rows = (hi - lo) as f32;
     let rh = h / rows;
     let x_of = |t: i64| -> f32 { (w - (now_ms as i64 - t) as f32 * w / window_ms as f32).clamp(0.0, w) };
@@ -222,6 +274,7 @@ pub fn build_with_grid(
         &mut roll.notes_hard,
         &mut roll.pattern,
         &mut roll.pattern_slides,
+        &mut roll.pattern_edited,
     ] {
         if s.is_empty() {
             s.push_str("M0 0 ");
@@ -261,9 +314,23 @@ fn pattern_overlay(roll: &mut Roll, o: &Overlay, window_ms: u64, w: f32, lo: i32
             let n = note.note as i32;
             if !(lo..hi).contains(&n) { continue; }
             let y = (hi - 1 - n) as f32 * rh - note.cents / 100.0 * rh;
-            rect(&mut roll.pattern, x0, y + 0.5, x0 + bw, y + rh - 0.5);
+            let top = y + 0.5;
+            let bottom = y + rh - 0.5;
+            rect(&mut roll.pattern, x0, top, x0 + bw, bottom);
+            roll.hits.push(NoteHit {
+                step: note.step,
+                note: note.note,
+                x0,
+                y0: top,
+                x1: x0 + bw,
+                y1: bottom,
+                manual: note.manual,
+            });
+            if note.manual {
+                rect(&mut roll.pattern_edited, x0, top, (x0 + 2.0).min(x0 + bw), bottom);
+            }
             if o.probe == Some(note.step) {
-                rect(&mut roll.probe, x0, y + 0.5, x0 + bw, y + rh - 0.5);
+                rect(&mut roll.probe, x0, top, x0 + bw, bottom);
             }
             drawn += 1;
             if drawn >= MAX_STEPS { break 'cycles; }
@@ -433,7 +500,7 @@ mod tests {
     }
 
     fn note(step: usize, note: u8, cents: f32, hold: f32) -> Note {
-        Note { step, note, cents, hold, slide: false }
+        Note { step, note, cents, hold, slide: false, manual: false }
     }
 
     fn loop_notes() -> Vec<Note> {
@@ -443,7 +510,7 @@ mod tests {
     #[test]
     fn overlay_probe_outlines_only_the_held_step() {
         let notes = loop_notes();
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: Some(2) };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: Some(2), pad: 0, range: None };
         let mut evs = vec![];
         let r = build(&mut evs, 10_000, 2_000, 600.0, 96.0, Some(&o));
         assert!(!r.probe.is_empty(), "the held step should have an outline");
@@ -454,7 +521,7 @@ mod tests {
     #[test]
     fn overlay_projects_the_loop_backwards_and_wraps() {
         let notes = loop_notes();
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
         let mut evs = vec![];
         let r = build(&mut evs, 10_000, 2_000, 600.0, 96.0, Some(&o));
         assert!(r.pattern.starts_with("M562.5 "), "step 0 should sit one step (37.5 px) left of now: {}", r.pattern);
@@ -463,8 +530,31 @@ mod tests {
         // Older cycles keep filling the window instead of leaving the left half empty.
         assert!(r.pattern.matches('M').count() > notes.len(), "{}", r.pattern);
         assert!(!r.pattern.contains("NaN"));
-        // A silent history still gives the overlay the usual two-octave range.
-        assert_eq!((r.lo, r.hi), (48, 72));
+        // With no recording, the current loop still defines the range; 60..71 snaps outward to
+        // two octaves starting at C4.
+        assert_eq!((r.lo, r.hi), (60, 84));
+        assert!(!r.hits.is_empty(), "the ghost must expose hit rectangles");
+    }
+
+    #[test]
+    fn manual_pitch_pad_expands_the_range_and_marks_the_note() {
+        let mut notes = loop_notes();
+        notes[2].manual = true;
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 12, range: None };
+        let mut evs = vec![];
+        let r = build(&mut evs, 10_000, 2_000, 800.0, 200.0, Some(&o));
+        assert!(r.lo <= 48 && r.hi >= 84, "padded range was {}..{}", r.lo, r.hi);
+        assert!(r.pattern_edited.starts_with('M'), "manual notes need a marker");
+        assert!(r.hits.iter().any(|h| h.manual && h.step == 2));
+        assert!(r.hits.iter().all(|h| h.x0 >= 0.0 && h.x1 <= 800.0));
+    }
+
+    #[test]
+    fn frozen_pitch_range_ignores_moving_notes() {
+        let notes = loop_notes();
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 1.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 12, range: Some((36, 96)) };
+        let r = build(&mut vec![], 10_000, 2_000, 800.0, 200.0, Some(&o));
+        assert_eq!((r.lo, r.hi), (36, 96));
     }
 
     #[test]
@@ -483,7 +573,7 @@ mod tests {
             6_000,
             600.0,
             96.0,
-            Some(&Overlay { notes: &detuned, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None }),
+            Some(&Overlay { notes: &detuned, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None, pad: 0, range: None }),
         );
         let b = build(
             &mut evs,
@@ -491,7 +581,7 @@ mod tests {
             6_000,
             600.0,
             96.0,
-            Some(&Overlay { notes: &plain, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None }),
+            Some(&Overlay { notes: &plain, step_ms: 125.0, phase_steps: 0.0, loop_steps: 2.0, swing_steps: 0.0, probe: None, pad: 0, range: None }),
         );
         assert!(a.hi - a.lo >= 24);
         // The cent offset shifts the note inside its row, so the geometry must differ.
@@ -523,7 +613,7 @@ mod tests {
     fn slide_connectors_follow_the_pattern_ghost() {
         let mut notes = loop_notes();
         notes[0].slide = true;
-        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 4.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
+        let o = Overlay { notes: &notes, step_ms: 125.0, phase_steps: 4.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
         let mut evs = vec![];
         let r = build(&mut evs, 10_000, 2_000, 600.0, 96.0, Some(&o));
         assert!(r.pattern_slides.starts_with('M'), "missing slide connector: {}", r.pattern_slides);
@@ -536,11 +626,11 @@ mod tests {
         assert_eq!(none.pattern.trim(), "M0 0");
         let notes = loop_notes();
         // A one-step loop over a long window would otherwise repeat forever.
-        let o = Overlay { notes: &notes[..1], step_ms: 1.0, phase_steps: 0.0, loop_steps: 1.0, swing_steps: 0.0, probe: None };
+        let o = Overlay { notes: &notes[..1], step_ms: 1.0, phase_steps: 0.0, loop_steps: 1.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
         let r = build(&mut evs, 1_000, 60_000, 600.0, 96.0, Some(&o));
         assert!(r.pattern.matches('M').count() <= crate::sequence::MAX_STEPS);
         // A non-finite clock produces no overlay instead of a broken path.
-        let bad = Overlay { notes: &notes, step_ms: f32::NAN, phase_steps: 0.0, loop_steps: 4.0, swing_steps: 0.0, probe: None };
+        let bad = Overlay { notes: &notes, step_ms: f32::NAN, phase_steps: 0.0, loop_steps: 4.0, swing_steps: 0.0, probe: None, pad: 0, range: None };
         assert_eq!(build(&mut evs, 1_000, 6_000, 600.0, 96.0, Some(&bad)).pattern.trim(), "M0 0");
     }
 }

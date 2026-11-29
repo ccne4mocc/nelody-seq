@@ -54,8 +54,8 @@ Enjoy :3
 - **One mono voice** with legato, retrigger, slide and accent behaviour.
 - **Microtonal tuning**: root pitch class, scale and just-intonation tables, root-cents fine tune,
   and any EDO up to 72. Non-12-TET pitch is sent as pitch bend.
-- **MIDI history / editor roll** with per-step hit, probability, accent, ratchet, timing and gate
-  overrides, plus undo/redo and persistence through the project state.
+- **MIDI history / editor roll** with per-step hit, probability, accent, ratchet, timing, gate
+  and absolute-pitch overrides, plus undo/redo and persistence through the project state.
 - **Four runtime LFOs** with waveform, Hz or beat clock, depth, phase and polarity (UI currently
   hidden while the rack is reworked; parameters, links and audio behaviour remain live).
 - **One-loop MIDI export** using the same generation path as the audio scheduler.
@@ -117,9 +117,10 @@ Random, Euclid, Markov, Motif and shift-register lines.
 
 The lower roll is both a record of emitted events and a per-step editor. It scrolls
 right-to-left, follows the clock automatically, and freezes while an edit mode is active. `NOTES`
-mode taps to toggle a hit and drags to resize its gate; `ADV` exposes probability, accent,
-ratchet, timing and clear actions. The current loop is overlaid on the recorded history, so
-regenerations and transport jumps are visible.
+mode taps to toggle a hit and drags to resize its gate; `PITCH` draws notes and drags them
+vertically to transpose, with right-click for a rest; `ADV` exposes probability, accent, ratchet,
+timing and clear actions. The current loop is overlaid on the recorded history, so regenerations
+and transport jumps are visible.
 
 ## Tuning
 

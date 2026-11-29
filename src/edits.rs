@@ -25,6 +25,8 @@ pub const ACCENT_AUTO: u8 = 0;
 pub const RATCHET_AUTO: u8 = 1;
 /// Per-step length override; 0 means follow the global gate.
 pub const LENGTH_AUTO: u8 = 0;
+/// Absolute MIDI-note override; 255 follows the generator's pitch.
+pub const PITCH_AUTO: u8 = 255;
 
 /// Convert a 0.02..1.0 step-length fraction into the stored byte, or `LENGTH_AUTO` for `None`.
 pub fn quantize_length(value: Option<f32>) -> u8 {
@@ -50,6 +52,8 @@ pub struct EditView {
     pub offset: [i8; MAX_STEPS],
     /// Per-step gate/length override; 0 follows the global gate.
     pub length: [u8; MAX_STEPS],
+    /// Absolute MIDI-note override; [`PITCH_AUTO`] follows the generator.
+    pub pitch: [u8; MAX_STEPS],
 }
 
 impl Default for EditView {
@@ -61,6 +65,7 @@ impl Default for EditView {
             ratchet: [RATCHET_AUTO; MAX_STEPS],
             offset: [0; MAX_STEPS],
             length: [LENGTH_AUTO; MAX_STEPS],
+            pitch: [PITCH_AUTO; MAX_STEPS],
         }
     }
 }
@@ -94,6 +99,12 @@ impl EditView {
     pub fn length_at(&self, step: usize) -> Option<f32> {
         length_fraction(self.length[step.min(MAX_STEPS - 1)])
     }
+
+    /// `None` means the generator's pitch still applies.
+    pub fn pitch_at(&self, step: usize) -> Option<u8> {
+        let value = self.pitch[step.min(MAX_STEPS - 1)];
+        (value != PITCH_AUTO).then_some(value.min(127))
+    }
 }
 
 /// One edited step in the project state. Only non-default cells are serialized.
@@ -113,10 +124,14 @@ pub struct EditCell {
     /// Per-step gate/length; 0 follows the global gate.
     #[serde(default)]
     pub length: u8,
+    /// Absolute MIDI note; 255 follows the generator.
+    #[serde(default = "auto_pitch")]
+    pub pitch: u8,
 }
 
 fn auto_probability() -> u8 { PROB_AUTO }
 fn auto_ratchet() -> u8 { RATCHET_AUTO }
+fn auto_pitch() -> u8 { PITCH_AUTO }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct EditState {
@@ -135,6 +150,7 @@ pub struct EditStore {
     ratchet: [AtomicU8; MAX_STEPS],
     offset: [AtomicU8; MAX_STEPS],
     length: [AtomicU8; MAX_STEPS],
+    pitch: [AtomicU8; MAX_STEPS],
     revision: AtomicU32,
 }
 
@@ -147,6 +163,7 @@ impl Default for EditStore {
             ratchet: std::array::from_fn(|_| AtomicU8::new(RATCHET_AUTO)),
             offset: std::array::from_fn(|_| AtomicU8::new(0)),
             length: std::array::from_fn(|_| AtomicU8::new(LENGTH_AUTO)),
+            pitch: std::array::from_fn(|_| AtomicU8::new(PITCH_AUTO)),
             revision: AtomicU32::new(0),
         }
     }
@@ -222,6 +239,27 @@ impl EditStore {
         length_fraction(self.length(step))
     }
 
+    pub fn pitch(&self, step: usize) -> u8 {
+        self.pitch[step.min(MAX_STEPS - 1)].load(Relaxed)
+    }
+
+    pub fn set_pitch(&self, step: usize, value: u8) {
+        let value = if value == PITCH_AUTO { PITCH_AUTO } else { value.min(127) };
+        self.pitch[step.min(MAX_STEPS - 1)].store(value, Relaxed);
+        self.bump();
+    }
+
+    pub fn clear_pitch(&self, step: usize) {
+        self.pitch[step.min(MAX_STEPS - 1)].store(PITCH_AUTO, Relaxed);
+        self.bump();
+    }
+
+    /// `None` means the generator's pitch still applies.
+    pub fn pitch_at(&self, step: usize) -> Option<u8> {
+        let value = self.pitch(step);
+        (value != PITCH_AUTO).then_some(value)
+    }
+
     pub fn clear_cell(&self, step: usize) {
         self.set_hit(step, HIT_AUTO);
         self.set_accent(step, ACCENT_AUTO);
@@ -229,6 +267,7 @@ impl EditStore {
         self.set_ratchet(step, RATCHET_AUTO);
         self.set_offset(step, 0);
         self.set_length(step, LENGTH_AUTO);
+        self.set_pitch(step, PITCH_AUTO);
     }
 
     pub fn clear_all(&self) {
@@ -239,6 +278,7 @@ impl EditStore {
             self.ratchet[step].store(RATCHET_AUTO, Relaxed);
             self.offset[step].store(0, Relaxed);
             self.length[step].store(LENGTH_AUTO, Relaxed);
+            self.pitch[step].store(PITCH_AUTO, Relaxed);
         }
         self.bump();
     }
@@ -252,6 +292,7 @@ impl EditStore {
             out.ratchet[step] = self.ratchet[step].load(Relaxed);
             out.offset[step] = self.offset[step].load(Relaxed) as i8;
             out.length[step] = self.length[step].load(Relaxed);
+            out.pitch[step] = self.pitch[step].load(Relaxed);
         }
     }
 
@@ -264,17 +305,19 @@ impl EditStore {
             let ratchet = self.ratchet[step].load(Relaxed);
             let offset = self.offset[step].load(Relaxed) as i8;
             let length = self.length[step].load(Relaxed);
+            let pitch = self.pitch[step].load(Relaxed);
             if hit != HIT_AUTO
                 || accent != ACCENT_AUTO
                 || probability != PROB_AUTO
                 || ratchet != RATCHET_AUTO
                 || offset != 0
                 || length != LENGTH_AUTO
+                || pitch != PITCH_AUTO
             {
-                cells.push(EditCell { step: step as u16, hit, accent, probability, ratchet, offset, length });
+                cells.push(EditCell { step: step as u16, hit, accent, probability, ratchet, offset, length, pitch });
             }
         }
-        EditState { version: 1, cells }
+        EditState { version: 2, cells }
     }
 
     pub fn apply(&self, state: &EditState) {
@@ -288,6 +331,8 @@ impl EditStore {
             self.ratchet[step].store(cell.ratchet.clamp(1, 4), Relaxed);
             self.offset[step].store(cell.offset as u8, Relaxed);
             self.length[step].store(cell.length, Relaxed);
+            let pitch = if cell.pitch == PITCH_AUTO { PITCH_AUTO } else { cell.pitch.min(127) };
+            self.pitch[step].store(pitch, Relaxed);
         }
         self.bump();
     }
@@ -318,6 +363,7 @@ mod tests {
             assert_eq!(view.ratchet_at(step), 1);
             assert_eq!(view.offset_at(step), 0.0);
             assert_eq!(view.length_at(step), None);
+            assert_eq!(view.pitch_at(step), None);
         }
     }
 
@@ -330,6 +376,7 @@ mod tests {
         store.set_ratchet(0, 4);
         store.set_offset(3, -64);
         store.set_length(9, quantize_length(Some(0.42)));
+        store.set_pitch(9, 67);
         let state = store.snapshot();
         let restored = EditStore::default();
         restored.apply(&state);
@@ -346,20 +393,46 @@ mod tests {
         store.set_hit(1, HIT_ON);
         store.set_probability(1, 10);
         store.set_length(1, quantize_length(Some(0.5)));
+        store.set_pitch(1, 64);
         store.clear_cell(1);
         let mut view = EditView::default();
         store.fill(&mut view);
         assert_eq!(view.hit_override(1), HIT_AUTO);
         assert_eq!(view.probability_at(1), None);
         assert_eq!(view.length_at(1), None);
+        assert_eq!(view.pitch_at(1), None);
     }
 
     #[test]
-    fn clear_all_also_resets_length_overrides() {
+    fn clear_all_also_resets_length_and_pitch_overrides() {
         let store = EditStore::default();
         store.set_length(2, quantize_length(Some(0.25)));
+        store.set_pitch(2, 60);
         store.clear_all();
         assert_eq!(store.length_at(2), None);
+        assert_eq!(store.pitch_at(2), None);
+    }
+
+    #[test]
+    fn old_project_cells_load_with_pitch_auto() {
+        let json = r#"{"version":1,"cells":[{"step":3,"hit":1,"accent":0,"probability":255,"ratchet":1,"offset":0,"length":0}]}"#;
+        let state: EditState = serde_json::from_str(json).unwrap();
+        assert_eq!(state.cells[0].pitch, PITCH_AUTO);
+        let store = EditStore::default();
+        store.apply(&state);
+        assert_eq!(store.hit(3), HIT_ON);
+        assert_eq!(store.pitch_at(3), None);
+    }
+
+    #[test]
+    fn pitch_override_stores_an_absolute_note_and_clamps() {
+        let store = EditStore::default();
+        store.set_pitch(0, 64);
+        assert_eq!(store.pitch_at(0), Some(64));
+        store.set_pitch(0, PITCH_AUTO);
+        assert_eq!(store.pitch_at(0), None);
+        store.set_pitch(0, 200);
+        assert_eq!(store.pitch_at(0), Some(127));
     }
 
     #[test]
@@ -382,7 +455,8 @@ mod tests {
         store.set_ratchet(0, 2);
         store.set_offset(0, 1);
         store.set_length(0, 32);
+        store.set_pitch(0, 60);
         store.clear_cell(0);
-        assert!(store.revision() > start + 6);
+        assert!(store.revision() > start + 7);
     }
 }

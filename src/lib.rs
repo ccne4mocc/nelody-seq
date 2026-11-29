@@ -797,6 +797,11 @@ impl MelodyParams {
         let octaves = values.octaves.clamp(1, 6);
         let root_cents = values.root_cents;
         let idx = idx.min(MAX_STEPS - 1);
+        // A manual note is an absolute semitone target: it bypasses the scale and its tuning
+        // cents, so the roll row the user drew is exactly the note that sounds.
+        if pat.pitch_override[idx] != crate::edits::PITCH_AUTO {
+            return (pat.pitch_override[idx].min(127), 0.0);
+        }
         let (semis, cents) = if pat.absolute {
             let s = pat.semis[idx] as i32 + pat.oct[idx] as i32 * 12;
             (s, root_cents)
@@ -1896,6 +1901,16 @@ mod tests {
     }
 
     #[test]
+    fn manual_pitch_override_sounds_the_drawn_note_without_detune() {
+        let params = MelodyParams::default();
+        let mut pat = Pattern::default();
+        pat.pitch_override[3] = 61;
+        assert_eq!(params.pitch_for(&pat, 3), (61, 0.0));
+        // Steps without an override still read the scale.
+        assert_ne!(params.pitch_for(&pat, 2), (61, 0.0));
+    }
+
+    #[test]
     fn quarter_tones_and_edge_root_cents_land_on_the_right_note() {
         // 24-EDO degree 1 = +50c: note 48 + 1 semitone is wrong, 48 with +50c bend is right.
         let params = MelodyParams {
@@ -2138,6 +2153,15 @@ mod tests {
         let offs = ctx.note_offs();
         assert!(!offs.is_empty(), "the first note was never released");
         assert!((offs[0].0 as f64 - 1383.7).abs() <= 2.0, "off at {}", offs[0].0);
+    }
+
+    #[test]
+    fn manual_pitch_override_reaches_the_scheduler() {
+        let (mut plugin, mut ctx) = every_step_plugin();
+        plugin.params.edit_overlay.set_pitch(0, 61);
+        run_playing(&mut plugin, &mut ctx, 12, 512);
+        let ons = ctx.note_ons();
+        assert!(ons.iter().any(|(_, note)| *note == 61), "manual note missing: {ons:?}");
     }
 
     #[test]

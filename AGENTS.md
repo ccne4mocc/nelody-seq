@@ -23,10 +23,13 @@ right-to-left and overlays the current loop, phase-locked to the transport. The 
 persisted project state (`src/edits.rs`) but never a host parameter and never touched from
 `process()` except through the plain `EditView` snapshot.
 
-Per-step edits are display-space: hit/rest, probability, accent, ratchet, microtiming and gate
-length. A length override replaces the global `Gate` for that step; `Slide` still holds to the next
-onset. Zoom, stopped-clock panning and the length snap grid are editor-only view state. The roll
-follows the clock automatically and freezes while an edit mode is active.
+Per-step edits are display-space: hit/rest, probability, accent, ratchet, microtiming, gate
+length and absolute pitch. A length override replaces the global `Gate` for that step; `Slide`
+still holds to the next onset. A pitch override is an absolute MIDI note that bypasses the scale
+and its tuning cents; it travels through `Pattern.pitch_override` so the scheduler, export and
+roll ghost cannot disagree. The `PITCH` tool draws and transposes notes in the roll; right-click
+sets a rest. Zoom, stopped-clock panning and the length snap grid are editor-only view state. The
+roll follows the clock automatically and freezes while an edit mode is active.
 
 ## Change ownership
 

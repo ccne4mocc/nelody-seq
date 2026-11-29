@@ -264,7 +264,10 @@ and one label tone.
 ### History Roll (signature)
 A wide band of pitch against time, drawn as filled bars: width encodes gate or length, brightness
 encodes velocity or accent, outline encodes slide. The playhead is a vertical focus-orange line.
-The roll is where the melody is read; keep its ground empty.
+The roll is where the melody is read; keep its ground empty. `PITCH` turns the ghost into a
+drawing surface: click places a note, vertical drag transposes it, right-click rests it. A hand
+drawn pitch keeps the same bar and adds only a 2px focus-orange tick at its left edge; it is a
+note, not a new colour layer.
 
 ## Do's and Don'ts
 

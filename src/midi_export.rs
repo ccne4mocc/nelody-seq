@@ -222,6 +222,16 @@ mod tests {
     }
 
     #[test]
+    fn manual_pitch_override_reaches_the_export() {
+        let (mut pattern, p, settings) = setup(&[0, 1]);
+        pattern.pitch_override[0] = 61;
+        let events = channel_events(&smf(&pattern, &p, &settings)[22..]);
+        assert_eq!((events[0].0, events[0].1, events[0].2), (0, 0x90, 61));
+        // The next step still uses the generator's pitch.
+        assert_eq!((events[2].0, events[2].1, events[2].2), (120, 0x90, 48));
+    }
+
+    #[test]
     fn per_step_length_replaces_the_global_gate() {
         let (pattern, p, mut settings) = setup(&[0, 1]);
         settings.lengths[0] = 0.25;

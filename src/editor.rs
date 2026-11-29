@@ -236,6 +236,37 @@ impl EditHistory {
     }
 }
 
+/// Latest ghost-note geometry and pitch range, cached for the roll's pointer callbacks.
+struct RollCache {
+    hits: Vec<history::NoteHit>,
+    lo: i32,
+    hi: i32,
+    /// Frozen for the duration of PITCH mode so a drag cannot move the row under the pointer.
+    pitch_range: Option<(i32, i32)>,
+}
+
+impl Default for RollCache {
+    fn default() -> Self {
+        Self { hits: Vec::new(), lo: 48, hi: 72, pitch_range: None }
+    }
+}
+
+/// Map a 0..1 y position in the roll to a MIDI note row. The roll grows downward from `hi`.
+fn roll_note_at(y01: f32, lo: i32, hi: i32) -> u8 {
+    let rows = (hi - lo).max(1) as f32;
+    let row = (y01.clamp(0.0, 0.999_999) * rows).floor() as i32;
+    (hi - 1 - row).clamp(0, 127) as u8
+}
+
+/// Topmost ghost note under a pointer in the roll's 800x200 viewbox. Hits are stored newest
+/// first, so a later-drawn older occurrence still wins when two rects overlap.
+fn note_hit_at(hits: &[history::NoteHit], x: f32, y: f32) -> Option<history::NoteHit> {
+    hits.iter()
+        .rev()
+        .find(|h| x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1)
+        .copied()
+}
+
 /// Apply one edit-mode click to a step. Modes match the UI strip: HIT, PROB, ACC, CLR, RAT, TIME.
 fn edit_step(p: &MelodyParams, step: usize, mode: i32) {
     let store = &p.edit_overlay;
@@ -304,9 +335,14 @@ fn edit_status(p: &MelodyParams, step: usize) -> String {
         64 => "1/2",
         _ => "custom",
     };
+    let pitch = match store.pitch_at(step) {
+        Some(note) => format!("{} (manual)", note_label(note as i32)),
+        None => "auto".to_string(),
+    };
     format!(
-        "STEP {} · HIT {} · PROB {} · ACC {} · RAT {} · TIME {}",
+        "STEP {} · PITCH {} · HIT {} · PROB {} · ACC {} · RAT {} · TIME {}",
         step + 1,
+        pitch,
         hit,
         probability,
         accent,
@@ -870,6 +906,7 @@ fn overlay_notes(p: &MelodyParams, pattern: &Pattern, pitch: &crate::PitchValues
             cents: if nts { cents } else { 0.0 },
             hold,
             slide: pattern.slide[i],
+            manual: p.edit_overlay.pitch_at(i).is_some(),
         });
     }
     out
@@ -884,6 +921,8 @@ fn overlay_clock<'a>(
     loop_steps: f32,
     notes: &'a [history::Note],
     probe: Option<usize>,
+    pad: i32,
+    range: Option<(i32, i32)>,
 ) -> Option<history::Overlay<'a>> {
     if notes.is_empty() { return None; }
     let bpm64 = bpm as f64;
@@ -896,6 +935,8 @@ fn overlay_clock<'a>(
         loop_steps,
         swing_steps: p.swing.value().clamp(0.0, 0.5),
         probe,
+        pad,
+        range,
     })
 }
 
@@ -910,6 +951,7 @@ fn push_history(
     bars: f32,
     loop_steps: f32,
     now_ms: u64,
+    roll_cache: &Mutex<RollCache>,
 ) {
     let window_ms = history_window_ms(bars, bpm);
     let mut events = shared.snapshot();
@@ -918,8 +960,18 @@ fn push_history(
     } else {
         Vec::new()
     };
+    // In pitch mode, leave an octave of air above and below so the pointer can move a note
+    // outside the current line without hitting the edge of the roll. The range is then frozen
+    // for the session: recomputing it mid-drag would move the row under the pointer.
+    let edit_mode = ui.get_edit_mode();
+    let pad = if edit_mode == 7 { 12 } else { 0 };
+    let range = if edit_mode == 7 {
+        roll_cache.lock().ok().and_then(|cache| cache.pitch_range)
+    } else {
+        None
+    };
     let overlay = overlay_clock(shared, p, bpm, now_ms, loop_steps, &notes,
-        (ui.get_probe_step() >= 0).then_some(ui.get_probe_step() as usize));
+        (ui.get_probe_step() >= 0).then_some(ui.get_probe_step() as usize), pad, range);
     let spb = p.rate.value().steps_per_beat();
     let grid = history::GridSpec {
         step_ms: (60_000.0 / (bpm as f64 * spb)) as f32,
@@ -946,9 +998,22 @@ fn push_history(
     ui.set_history_notes_hard(SharedString::from(roll.notes_hard.as_str()));
     ui.set_history_pattern(SharedString::from(roll.pattern.as_str()));
     ui.set_history_pattern_slides(SharedString::from(roll.pattern_slides.as_str()));
+    ui.set_history_pattern_edited(SharedString::from(roll.pattern_edited.as_str()));
     ui.set_history_probe(SharedString::from(roll.probe.as_str()));
     ui.set_history_lo(roll.lo);
     ui.set_history_hi(roll.hi);
+    if let Ok(mut cache) = roll_cache.lock() {
+        cache.hits = roll.hits.clone();
+        cache.lo = roll.lo;
+        cache.hi = roll.hi;
+        if edit_mode == 7 {
+            if cache.pitch_range.is_none() {
+                cache.pitch_range = Some((roll.lo, roll.hi));
+            }
+        } else {
+            cache.pitch_range = None;
+        }
+    }
     ui.set_history_ruler(ModelRc::new(VecModel::from(
         (roll.lo..roll.hi)
             .step_by(12)
@@ -1138,6 +1203,8 @@ impl Editor for SlintEditor {
         // Marks that can answer the roll x-ray, cached so a pointer move never walks the model.
         let probe_links = Arc::new(Mutex::new(Vec::<LinkMark>::new()));
         let setup_links = probe_links.clone();
+        let roll_cache = Arc::new(Mutex::new(RollCache::default()));
+        let setup_roll_cache = roll_cache.clone();
         let setup_mod_rects = mod_rects.clone();
         let setup = move |h: &slint_baseview::SlintWindowHandler<AppWindow>, _w: &mut slint_baseview::Window| {
             let ui = h.component();
@@ -1229,6 +1296,58 @@ impl Editor for SlintEditor {
                     let raw = ((x - onset_x) / step_x).clamp(0.02, 1.0);
                     let length = ((raw / unit).round() * unit).clamp(0.02, 1.0);
                     p.edit_overlay.set_length(step, quantize_length(Some(length)));
+                    shared.edit_step.store(step as i32, Relaxed);
+                });
+                let (p, shared) = (setup_params.clone(), setup_shared.clone());
+                let history = edit_history.clone();
+                let cache = setup_roll_cache.clone();
+                let note_origin = Arc::new(Mutex::new(None::<usize>));
+                // phase: 0 = start, 1 = move, 2 = end, 3 = right-click rest.
+                ui.on_edit_note(move |x, y, phase| {
+                    if phase == 2 {
+                        if let Ok(mut origin) = note_origin.lock() { *origin = None; }
+                        return;
+                    }
+                    let hold = shared.history_hold_ms.load(Relaxed);
+                    let now = if hold > 0 { hold } else { shared.epoch.elapsed().as_millis() as u64 };
+                    let bpm = f32::from_bits(shared.tempo_bits.load(Relaxed));
+                    let (hit, note) = {
+                        let cache = cache.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                        let px = x.clamp(0.0, 1.0) * HISTORY_W;
+                        let py = y.clamp(0.0, 1.0) * HISTORY_H;
+                        (note_hit_at(&cache.hits, px, py), roll_note_at(y, cache.lo, cache.hi))
+                    };
+                    let Some(step) = hit
+                        .map(|h| h.step)
+                        .or_else(|| overlay_step_at(&p, &shared, bpm, now, x))
+                    else { return; };
+                    let step = step.min((p.cell_count().max(1) - 1) as usize);
+                    if phase == 3 {
+                        if let Ok(mut history) = history.lock() {
+                            history.record(p.edit_overlay.snapshot());
+                        }
+                        p.edit_overlay.set_hit(step, HIT_OFF);
+                        p.edit_overlay.clear_pitch(step);
+                        shared.edit_step.store(step as i32, Relaxed);
+                        return;
+                    }
+                    if phase == 0 {
+                        if let Ok(mut history) = history.lock() {
+                            history.record(p.edit_overlay.snapshot());
+                        }
+                        p.edit_overlay.set_hit(step, HIT_ON);
+                        p.edit_overlay.set_pitch(step, note);
+                        if let Ok(mut origin) = note_origin.lock() { *origin = Some(step); }
+                        shared.edit_step.store(step as i32, Relaxed);
+                        return;
+                    }
+                    let Some(step) = note_origin.lock().ok().and_then(|origin| *origin) else {
+                        return;
+                    };
+                    let step = step.min((p.cell_count().max(1) - 1) as usize);
+                    if p.edit_overlay.pitch(step) != note {
+                        p.edit_overlay.set_pitch(step, note);
+                    }
                     shared.edit_step.store(step as i32, Relaxed);
                 });
                 let (p, shared) = (setup_params.clone(), setup_shared.clone());
@@ -1551,6 +1670,7 @@ impl Editor for SlintEditor {
         };
 
         let update_links = probe_links.clone();
+        let update_roll_cache = roll_cache.clone();
         let cache = Arc::new(Mutex::new(Cache { gen_key: None, pattern: Pattern::default(), view_key: None }));
         let (update_params, update_shared, update_cache, update_context) =
             (self.params.clone(), self.shared.clone(), cache, context.clone());
@@ -1806,7 +1926,7 @@ impl Editor for SlintEditor {
             let last = last_history_ms.load(Relaxed);
             if editing || now.saturating_sub(last) >= 33 {
                 last_history_ms.store(now, Relaxed);
-                push_history(&ui, &update_shared, p, &c.pattern, &preview_pitch, update_shared.sample_tempo(), history_bars_effective, gen_key.length, now_ms);
+                push_history(&ui, &update_shared, p, &c.pattern, &preview_pitch, update_shared.sample_tempo(), history_bars_effective, gen_key.length, now_ms, &update_roll_cache);
             }
         };
         let factory = move || {
@@ -2316,6 +2436,27 @@ mod tests {
         assert_eq!(overlay_step_at(&p, &shared, 120.0, 1_000, 1.0), Some(8));
         // x = 0.875 is 1000 ms behind the edge, so it lands back on the loop start.
         assert_eq!(overlay_step_at(&p, &shared, 120.0, 1_000, 0.875), Some(0));
+    }
+
+    #[test]
+    fn roll_row_mapping_covers_the_whole_pitch_range() {
+        assert_eq!(roll_note_at(0.0, 48, 72), 71);
+        assert_eq!(roll_note_at(1.0, 48, 72), 48);
+        assert_eq!(roll_note_at(0.0, 60, 84), 83);
+        assert_eq!(roll_note_at(1.0, 60, 84), 60);
+        // Halfway through a two-octave range lands on the upper C of the lower octave.
+        assert_eq!(roll_note_at(0.5, 48, 72), 59);
+    }
+
+    #[test]
+    fn note_hit_prefers_a_ghost_note_under_the_pointer() {
+        let hits = [
+            history::NoteHit { step: 3, note: 64, x0: 100.0, y0: 40.0, x1: 140.0, y1: 52.0, manual: true },
+            history::NoteHit { step: 4, note: 67, x0: 150.0, y0: 20.0, x1: 190.0, y1: 32.0, manual: false },
+        ];
+        assert_eq!(note_hit_at(&hits, 120.0, 46.0).map(|h| h.step), Some(3));
+        assert_eq!(note_hit_at(&hits, 170.0, 25.0).map(|h| h.step), Some(4));
+        assert!(note_hit_at(&hits, 900.0, 46.0).is_none());
     }
 
     #[test]

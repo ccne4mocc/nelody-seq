@@ -1117,6 +1117,7 @@ export component AppWindow inherits Window {
     // Ghost of the current loop, phase-locked to the transport.
     in property <string> history-pattern: "M0 0";
     in property <string> history-pattern-slides: "M0 0";
+    in property <string> history-pattern-edited: "M0 0";
     in property <string> history-probe: "M0 0";
     in property <bool> history-overlay-on: true;
     in property <string> history-range: "";
@@ -1143,6 +1144,7 @@ export component AppWindow inherits Window {
     in-out property <bool> notes-dragging: false;
     in-out property <length> notes-start-x: 0px;
     in-out property <float> notes-cx: 0.0;
+    in-out property <bool> pitch-press: false;
     in-out property <bool> edit-advanced: false;
     in-out property <int> gate-snap-index: 1;
     // Steps in the visible history window, pushed from the host clock rate.
@@ -1164,6 +1166,7 @@ export component AppWindow inherits Window {
     changed edit-mode => {
         root.notes-press = false;
         root.notes-dragging = false;
+        root.pitch-press = false;
         root.history-gate-dragging = false;
         if (root.edit-mode > 0) {
             root.ensure-edit-zoom();
@@ -1173,7 +1176,7 @@ export component AppWindow inherits Window {
         }
     }
     changed edit-advanced => {
-        if (!root.edit-advanced && root.edit-mode > 1) { root.edit-mode = 1; }
+        if (!root.edit-advanced && root.edit-mode > 1 && root.edit-mode != 7) { root.edit-mode = 1; }
     }
     pure function gate-snap-unit() -> float {
         if (root.gate-snap-index == 0) { return 0.25; }
@@ -1227,6 +1230,8 @@ export component AppWindow inherits Window {
     callback edit-overlay(float, int);
     /// content x (0..1), gate snap unit, phase (0 start, 1 move, 2 end)
     callback edit-gate(float, float, int);
+    /// content x (0..1), pitch y (0..1), phase (0 start, 1 move, 2 end, 3 rest)
+    callback edit-note(float, float, int);
     callback clear-edits();
     callback undo-edit();
     callback redo-edit();
@@ -1697,6 +1702,8 @@ export component AppWindow inherits Window {
             // Outline-only so the recorded notes stay readable underneath.
             if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-pattern; fill: transparent; stroke: Theme.c3.with-alpha(0.9); stroke-width: 1px / root.history-zoom-x; }
             if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-pattern-slides; fill: transparent; stroke: Theme.c2.with-alpha(0.85); stroke-width: 1.2px / root.history-zoom-x; }
+            // A thin orange tick marks a note whose pitch was drawn by hand.
+            if root.history-overlay-on: Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-pattern-edited; fill: Theme.hi; }
             Path { x: 58px; y: 0px; width: parent.width - 62px; height: parent.height; viewbox-x: root.history-vb-x; viewbox-y: root.history-vb-y; viewbox-width: root.history-vb-w; viewbox-height: root.history-vb-h; commands: root.history-probe; fill: Theme.hi.with-alpha(0.22); stroke: Theme.hi; stroke-width: 1.5px / root.history-zoom-x; }
             // Pitch ruler in the gutter below the edit buttons. Labels follow the viewbox so they
             // stay attached to their octave line while the roll is zoomed or panned.
@@ -1729,16 +1736,22 @@ export component AppWindow inherits Window {
                 // Leave a 14px gutter for the vertical scrollbar: its drag must never compete
                 // with the note editor, especially in NOTES/ADV edit mode.
                 x: 58px; y: 0px; width: parent.width - 76px; height: parent.height;
-                hint: root.edit-mode == 1
-                    ? "Click a step to toggle hit; drag horizontally to set its gate"
-                    : (root.edit-mode > 1
-                        ? "Click a step column to apply the selected attribute"
-                        : (root.history-running
-                            ? "Live: the roll follows the clock automatically; press EDIT to freeze it"
-                            : "Clock stopped: drag to inspect; press EDIT to change steps"));
+                hint: root.edit-mode == 7
+                    ? "Click to place a note; drag vertically to transpose; right-click for a rest"
+                    : (root.edit-mode == 1
+                        ? "Click a step to toggle hit; drag horizontally to set its gate"
+                        : (root.edit-mode > 1
+                            ? "Click a step column to apply the selected attribute"
+                            : (root.history-running
+                                ? "Live: the roll follows the clock automatically; press EDIT to freeze it"
+                                : "Clock stopped: drag to inspect; press EDIT to change steps")));
                 pointer-event(e) => {
-                    let sx = history-touch.mouse-x / Math.max(history-touch.width, 1px);
+                    // The touch area leaves a 14px right gutter for the scrollbar; the paths do
+                    // not. Use the path width so note hit-testing lines up with the drawn notes.
+                    let sx = history-touch.mouse-x / Math.max(history-touch.width + 14px, 1px);
                     let cx = (root.history-vb-x + sx * root.history-vb-w) / 800.0;
+                    let sy = history-touch.mouse-y / Math.max(history-touch.height, 1px);
+                    let cy = (root.history-vb-y + sy * root.history-vb-h) / 200.0;
                     if (e.kind == PointerEventKind.move) {
                         let phase = Math.max(0.0, Math.min(1.0, cx));
                         let step = Math.max(0, Math.min(Math.floor(root.steps) - 1,
@@ -1746,7 +1759,19 @@ export component AppWindow inherits Window {
                         root.hover-step = step;
                         root.xray-hover(step);
                     }
-                    if (root.edit-mode == 1) {
+                    if (root.edit-mode == 7) {
+                        if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && history-touch.mouse-y > 30px) {
+                            root.pitch-press = true;
+                            root.edit-note(cx, cy, 0);
+                        } else if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right && history-touch.mouse-y > 30px) {
+                            root.edit-note(cx, cy, 3);
+                        } else if (e.kind == PointerEventKind.move && root.pitch-press) {
+                            root.edit-note(cx, cy, 1);
+                        } else if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && root.pitch-press) {
+                            root.edit-note(cx, cy, 2);
+                            root.pitch-press = false;
+                        }
+                    } else if (root.edit-mode == 1) {
                         // One mode: tap toggles the hit, a horizontal drag resizes the length.
                         if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left && history-touch.mouse-y > 30px) {
                             root.notes-press = true;
@@ -1872,6 +1897,12 @@ export component AppWindow inherits Window {
                     background: root.edit-mode == 1 ? Theme.c1 : Theme.control.with-alpha(0.92);
                     Text { width: parent.width; height: parent.height; text: "NOTES"; color: root.edit-mode == 1 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
                     notes-edit := TipTouch { hint: "Tap to toggle a hit; drag to resize its gate"; clicked => { root.edit-mode = root.edit-mode == 1 ? 0 : 1; } }
+                }
+                Rectangle {
+                    width: 40px; height: 24px; border-radius: 3px;
+                    background: root.edit-mode == 7 ? Theme.c2 : Theme.control.with-alpha(0.92);
+                    Text { width: parent.width; height: parent.height; text: "PITCH"; color: root.edit-mode == 7 ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; }
+                    pitch-edit := TipTouch { hint: "Click to place a note; drag vertically to transpose; right-click for a rest"; clicked => { root.edit-mode = root.edit-mode == 7 ? 0 : 7; } }
                 }
                 Rectangle {
                     width: 30px; height: 24px; border-radius: 3px;

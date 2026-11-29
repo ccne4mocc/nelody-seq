@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- The MIDI roll can now edit pitch. `PITCH` draws a note on an empty step, transposes a ghost
+  note with a vertical drag and sets a rest on right-click. The pitch is an absolute MIDI note
+  stored in the persisted edit overlay (`PITCH_AUTO` follows the generator), so it survives
+  Generate, rotate and mirror while remaining visible in the scheduler, the export and the
+  current-loop ghost. A manual note bypasses scale and tuning cents; `CLR`/`CLR ALL` restore the
+  generator's pitch.
+- The roll range now includes the current loop, not only recorded events, so a fresh editor
+  cannot clip the ghost. Pitch edit mode adds an octave of air above and below, and the roll
+  exposes note rectangles for precise pointer hit-testing.
+- A 2px orange tick marks manually pitched notes; the status strip reports
+  `PITCH <note> (manual)`.
+
 ## 1.0.3 — UI polish
 
 - The LFO rack and modulation matrix are hidden pending a rework of that UI. The LFO parameters,
