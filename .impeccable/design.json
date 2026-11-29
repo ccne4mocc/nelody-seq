@@ -444,51 +444,51 @@
     "rules": [
       {
         "name": "The One Phosphor Rule",
-        "body": "The active generator, the live note, the current step and the played",
+        "body": "The active generator, the live note, the current step and the played value share one phosphor per stock. Red is never decoration; it marks time or a hand edit.",
         "section": "colors"
       },
       {
         "name": "The Measured Line Rule",
-        "body": "A parameter is a line with a value and one handle, not a slider card.",
+        "body": "A parameter is a line with a value and one handle, not a slider card. The line is the instrument; the value is the reading.",
         "section": "colors"
       },
       {
         "name": "The Engraved Caps Rule",
-        "body": "Small text is set with positive tracking and muted ink, never made",
+        "body": "Small text is set with positive tracking and muted ink, never made bold. A 9px label is a printed annotation; a 9px shout is a layout failure. A primary action is the exception: the 9px EXPORT MIDI label is 700, because it is a command, not an annotation.",
         "section": "typography"
       },
       {
         "name": "The Tabular Rule",
-        "body": "Every changing value is set in tabular figures and aligned left under its",
+        "body": "Every changing value is set in tabular figures and aligned left under its label, so the rack reads down the column.",
         "section": "typography"
       },
       {
         "name": "The Flat-At-Rest Rule",
-        "body": "No working surface carries a shadow. An overlay may float; a field may",
+        "body": "No working surface carries a shadow. An overlay may float; a field may not.",
         "section": "elevation & depth"
       },
       {
         "name": "The One Bloom Rule",
-        "body": "Motion has one authored moment: Generate answers with a phosphor flash",
+        "body": "Motion has one authored moment: Generate answers with a phosphor flash across the field, 70ms in and 450ms out. Menus snap; drawings tween their nodes 120ms. Nothing else eases.",
         "section": "elevation & depth"
       }
     ],
     "dos": [
-      "keep the four stocks as phosphor changes on one field system; the control order never moves.",
-      "keep one phase field, one fader rack and one signal band as the three objects that justify",
-      "put every parameter on a measured line with a label, value and handle.",
-      "use phosphor for state and red for time, hand edits and destructive action.",
-      "keep the 860×840 frame, the 34px rail, the 318/470 work split and the piano-key gutter.",
-      "draw icons as 1px paths; the caret is the only typographic glyph in a control.",
-      "keep the 9px functional floor; abbreviate before going smaller."
+      "Do keep the four stocks as phosphor changes on one field system; the control order never moves.",
+      "Do keep one phase field, one fader rack and one signal band as the three objects that justify",
+      "Do put every parameter on a measured line with a label, value and handle.",
+      "Do use phosphor for state and red for time, hand edits and destructive action.",
+      "Do keep the 860×840 frame, the 34px rail, the 318/470 work split and the piano-key gutter.",
+      "Do draw icons as 1px paths; the caret is the only typographic glyph in a control.",
+      "Do keep the 9px functional floor; abbreviate before going smaller."
     ],
     "donts": [
-      "reintroduce cards, rounded panels, decorative gradients, glows, glass or faux print stock.",
-      "use a coloured border or a filled chip as decoration; colour must mean signal or time.",
-      "replace the per-mode phase geometry with a generic polygon or a stock chart.",
-      "add a play button, transport or second timeline; the host owns transport.",
-      "make the rail a full-width toolbar; it is an index, not a control surface.",
-      "let a popup open at a chip's width when its content is longer."
+      "Don't reintroduce cards, rounded panels, decorative gradients, glows, glass or faux print stock.",
+      "Don't use a coloured border or a filled chip as decoration; colour must mean signal or time.",
+      "Don't replace the per-mode phase geometry with a generic polygon or a stock chart.",
+      "Don't add a play button, transport or second timeline; the host owns transport.",
+      "Don't make the rail a full-width toolbar; it is an index, not a control surface.",
+      "Don't let a popup open at a chip's width when its content is longer."
     ]
   }
 }
