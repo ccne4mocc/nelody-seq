@@ -4,7 +4,11 @@
 
 ![nelody seq demo](assets/nelody-seq.gif)
 
-So... first of all: **Heavy LLM Coding, architecture human-planned & tested, maintained and used.** 
+So... first of all: **Heavy LLM Coding, architecture human-planned, proof-read, tested, maintained and used.** 
+
+**This is an early phase! Clock, generation, mode corresponding functionality, aswell as overall architecture and documents will be updated/polished over time.** 
+
+Feel free to give feedback and constructive criticism if you see optimization potential :)
 
 nelody seq is the melodic sibling of [nrum seq](https://github.com/ccne4mocc): the same
 architecture and editor layout, but with one mono, 303-style voice and a right-to-left piano roll
@@ -32,20 +36,25 @@ More details and install notes: [ccne4mocc.github.io](https://ccne4mocc.github.i
 
 This plugin grew out of lot of interessents in the last years, especially by starting to teach myself piano play and getting my head stuck in endless rabbit holes in music production & electronic music (and birds... and sound design... and music theory and so on lol). I was kinda unsatisfied with sequencers and generative stuff, also some where really unstable (looking at you HY-RPE), on the other side a variaty of plugins/software like strudl, supercollider and some other euclidian sequencers were awesome and really hooked me.
 
-Everything is deterministic and bounded for a given parameter snapshot and seed, so a pattern can be recalled, automated and exported. It allows for basic midi pattern creation out base pattern application, aswell as polymetric and polyrythm methods, acid slides, mode-pattern corresponding parameter modulation (still some infos/descriptions open to do for in-plugin clarity). High step ceiling to have fun with the *ähem* deterministic drawing / sequencer style -> just for the pleasent moments with some modes, their pattern logic, and it's visualization :3 try for first funny eye-brain-shenanigan (examples taken out of nrun cause I like writting but am still lazy)s: 
--> raised-cos threshold: with heigh steps/envelope cycle values,
--> euclidian-swing-hybrid: low/high steps, increase pulses.
--> arnold circle map: set steps whatever low/high, play around with rotation/coupling K values increasing/decreasing.
--> sturmian word: word slop automation makes funny suns :>
--> if you never saw cellular automatons: 8-100 steps, move around teh CA rule slider/parameter (yes that's this).
+The basis for this project were lot of other side projects/works and linux music projects, which brought me to the point to use my former IT experience to get back a bit into project/product management/building & coding and use opencode to concretize and merge my sideproject mess & ideas into these 2 plugins. Cause I didn't plan to come so far from smaller Projects and also uncertain to even publish, I messed up to have a cleaner longer history but whatever...
+
+Everything is deterministic and bounded for a given parameter snapshot and seed, so a pattern can be recalled, automated and exported. It allows for basic melodic pattern creation out of base pattern application, aswell as polymetric phase canons, acid slides, microtuning and mode-pattern corresponding parameter modulation (still some infos/descriptions open to do for in-plugin clarity).
+High step ceiling to have fun with the *ähem* deterministic drawing / visualization
+try for some first funny eye-brain-shenanigan moments:
+- arnold circle map: set steps whatever low/high, play around with rotation/coupling K values increasing/decreasing.
+- fibonacci / sturmian: word slope automation makes funny suns :>
+- if you never saw cellular automatons: 8-100 steps, move around teh CA rule slider/parameter (yes that's this).
+- tent map: push density towards the edges and watch the return map fold.
 ... and so on...
 
-The plugin still needs polish and I'm also planning to add more modes from time to time and partially cleanup/slim-down. Also it can get  confusing with higher parameter values and some combinations, depending on modes. Nevertheless, having the limits loose was more fun (step ceiling can be increased in settings). Optimizing and giving more depth in the view/presentation is also somewhere on the list (first 1D/2D more work, but also 3D ideas). 
+The plugin still needs polish and I'm also planning to add more modes from time to time and partially cleanup/slim-down. A good part is done with the UI/Design overhaul and polishment.
+Also it can get  confusing with higher parameter values and some combinations, depending on modes. Nevertheless, having the limits loose was more fun (step ceiling can be increased in settings). Optimizing and giving more depth in the view/presentation is also somewhere on the list (first 1D/2D more work, but also 3D ideas).
+
 It's quite possible that I will smack both plugins into 1 in future, especially cause of agentic/coding workflows I'm trying around... let's see with further polishment.
 
-The windows variants are experimental, my focus is mainly on linux but they worked with my tests.
+The windows variants are experimental, but are now also being tested atleast in a windows vm by me. My focus is mainly on linux but if it works anywhere, why not?
 
-Enjoy :3
+Sorry for my rumbling, enjoy :3
 
 ## Highlights
 
@@ -60,7 +69,7 @@ Enjoy :3
   off by default in Settings; existing links persist and resume when it is enabled.
 - **One-loop MIDI export** using the same generation path as the audio scheduler.
 - **Mode-aware Randomize** with a scope mask and built-in starting points.
-- **Four phosphor themes** — Cyan, Amber, Ice and Magenta — with Cyan as the fresh default.
+- **Maintained by ADHD tunnels and interest rabbit holes** — and, of course, LLMs.
 
 ## Modes
 
@@ -130,12 +139,20 @@ Equal EDO), octave range and the NTS pitch-bend toggle. A root-cents field provi
 Pitch bend is announced over RPN 0 so the receiving synth can match the plug-in's range, and the
 bend is reset to centre when the voice stops.
 
-## Modulation
+## Modulation and randomization
 
 Four LFOs are available: each has a waveform, Hz or beat-synced speed, depth (0–200%), phase,
 polarity and an enable toggle. The 2×2 rack and modulation matrix are off by default; enable
 **LFO RACK** in Settings to show them and activate saved links. Links persist with the project,
 so switching the rack off and on again continues the same modulation.
+
+**For real-time modulation, use your DAW's LFO/modulator or an external MIDI modulator.** The
+built-in rack is loop- and note-sampled: generator targets update at loop boundaries and feel/tuning
+targets per note, so it is not a sample-accurate audio-rate modulator.
+
+Randomize draws from mode-aware palettes instead of uniform noise, so lengths, pulse counts,
+density, probability and velocity land on musically useful values. The scope mask can restrict
+randomization to Mode, Length, Hits, Tuning, Clock, Phase, Acid or Feel.
 
 ## Build
 
@@ -159,8 +176,7 @@ loading, parameter rescans after state load, and tolerant VST3 activation before
 ## Compatibility
 
 The 1.0.x line uses the host identity `com.nelodyseq.nelodyseq` (CLAP) and `nelody-seq` (VST3 class
-ID). Sessions created with the old `com.nelody.nelody` / `Nelody` IDs must replace the plug-in
-instance.
+ID).
 
 ## Status and limitations
 
@@ -175,12 +191,12 @@ instance.
 - Screen readers are a decided gap for this release: the controls declare roles and labels, but the
   vendored Slint backend produces no accessibility tree. Keyboard operation and visible focus are
   complete; see `docs/ACCESSIBILITY.md`.
-- MIDI export writes one loop into `~/Music/nelody-seq` (`%USERPROFILE%\Music\nelody-seq` on
-  Windows) by default; the folder can be typed, pasted with Ctrl+V or chosen with the system
-  folder picker in Settings, and is stored with the user settings. Both slash styles are accepted
-  and Windows stores the native separator, so Explorer opens the folder that was written. There
-  is no host project-path API.
-- Microtiming is step-wide and only positive delays are scheduled.
+- MIDI export writes one loop into the default user-space folder or a defined folder path. The
+  folder can be typed, pasted with Ctrl+V or chosen with the system folder picker in Settings, and
+  is stored with the user settings. Both slash styles are accepted and Windows stores the native
+  separator, so Explorer opens the folder that was written.
+- Microtiming is step-wide and only positive delays are scheduled; negative offsets are stored
+  but not scheduled.
 
 ## Project layout
 
