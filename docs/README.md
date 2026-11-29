@@ -35,12 +35,13 @@ history.
 `assets/` holds the README GIF. It is rendered headlessly from the real Slint UI, not screen-captured:
 
 ```sh
-cargo test --lib write_ui_frames -- --ignored --nocapture   # writes PPM frames to the temp dir
-magick -delay 13 -loop 0 <tmp>/nelody-seq-frames/frame-*.ppm assets/nelody-seq.gif
+cargo test --lib write_mode_gif_frames -- --ignored --nocapture   # writes PPM frames to the temp dir
+magick -delay 10 -loop 0 <tmp>/nelody-seq-gif/frame-*.ppm -layers Optimize assets/nelody-seq.gif
 ```
 
-The frame test feeds the UI a fixture pattern and a synthetic melody, then advances the playhead one
-step per frame. Keep the frame count and delay so the loop closes seamlessly.
+The mode-tour test walks the display order in the Cyan theme with a curated parameter snapshot per
+generator, draws each mode twice (start and mid-loop) and writes the frames. Keep the frame count and
+delay so the loop closes cleanly.
 
 ## Shared UI
 

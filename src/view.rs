@@ -37,6 +37,8 @@ pub struct View {
     pub fills: String,
     pub lines: String,
     pub solid: String,
+    /// Automata history: live cells of unselected generations and dead Life cells.
+    pub dim: String,
     /// Acid piano-roll tone classes: slid notes and octave-jumped notes have their own colour.
     pub slid: String,
     pub jumped: String,
@@ -45,8 +47,8 @@ pub struct View {
 
 impl View {
     /// Every path slot, for the empty-path sentinel and the tests that sweep them.
-    pub fn slots(&mut self) -> [&mut String; 7] {
-        [&mut self.edges, &mut self.fills, &mut self.lines, &mut self.solid, &mut self.slid, &mut self.jumped, &mut self.hand]
+    pub fn slots(&mut self) -> [&mut String; 8] {
+        [&mut self.edges, &mut self.fills, &mut self.lines, &mut self.solid, &mut self.slid, &mut self.jumped, &mut self.hand, &mut self.dim]
     }
 }
 
@@ -746,7 +748,7 @@ pub fn build(kind: Mode, pat: &crate::sequence::Pattern, steps: usize, cur: i32,
             for g in 0..CA_ROWS {
                 for j in 0..n {
                     if pat.ca[g][j] {
-                        let dst = if g == pat.ca_play { &mut v.solid } else { &mut v.fills };
+                        let dst = if g == pat.ca_play { &mut v.solid } else { &mut v.dim };
                         sector(dst, rin + g as f32 * rw + 0.4, rin + (g + 1) as f32 * rw - 0.4, (j as f32 + 0.04) / n as f32, (j as f32 + 0.96) / n as f32);
                     }
                 }
@@ -785,7 +787,7 @@ pub fn build(kind: Mode, pat: &crate::sequence::Pattern, steps: usize, cur: i32,
     v
 }
 
-/// 16 × 8 Life torus; only the live cells are filled, with a border and a playhead column.
+/// 16 × 8 Life torus; every cell is drawn, live cells solid and dead cells dim, with a playhead column.
 fn life_view(v: &mut View, pat: &Pattern, cur: i32) {
     let (x0, y0) = (25.0f32, 35.0f32);
     let (w, h) = (160.0f32, 112.0f32);
@@ -794,11 +796,10 @@ fn life_view(v: &mut View, pat: &Pattern, cur: i32) {
     rect(&mut v.edges, x0, y0, x0 + w, y0 + h);
     for row in 0..crate::sequence::life::HEIGHT {
         for col in 0..crate::sequence::life::WIDTH {
-            if pat.ca[row][col] {
-                let x = x0 + col as f32 * cw;
-                let y = y0 + row as f32 * ch;
-                rect(&mut v.fills, x + 0.6, y + 0.6, x + cw - 0.6, y + ch - 0.6);
-            }
+            let x = x0 + col as f32 * cw;
+            let y = y0 + row as f32 * ch;
+            let dst = if pat.ca[row][col] { &mut v.solid } else { &mut v.dim };
+            rect(dst, x + 0.6, y + 0.6, x + cw - 0.6, y + ch - 0.6);
         }
     }
     if cur >= 0 {
@@ -904,6 +905,26 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn cellular_unselected_generations_are_dim_not_invisible() {
+        let g = GenParams { kind: Mode::Cellular, steps: 32, pulses: 4, density: 0.6, probability: 1.0, ..GenParams::default() };
+        let pat = generate(&g);
+        let v = build(Mode::Cellular, &pat, 32, 4, 0, 0);
+        assert!(count(&v.dim) > 0, "Cellular drew no dim history");
+        assert!(count(&v.solid) > 0, "Cellular drew no solid current generation");
+    }
+
+    #[test]
+    fn life_draws_every_cell_of_the_torus() {
+        let g = GenParams { kind: Mode::Life, steps: 32, pulses: 8, density: 0.6, probability: 1.0, ..GenParams::default() };
+        let pat = generate(&g);
+        let v = build(Mode::Life, &pat, 32, 4, 0, 0);
+        let cells = crate::sequence::life::WIDTH * crate::sequence::life::HEIGHT;
+        assert_eq!(count(&v.dim) + count(&v.solid), cells, "Life dropped cells");
+        assert!(count(&v.dim) > 0, "Life drew no dead cells");
+        assert!(count(&v.solid) > 0, "Life drew no live cells");
     }
 
     #[test]

@@ -45,8 +45,8 @@ index 14 because the melody modes build the non-acid half of that split.
 | 9 | Arnold Circle Map | Chaos / Physics | `_nMelody_old` CircleMap | Phasor: outer circle, inner θ circle, unwrapped phase spiral |
 | 10 | Tent Map | Chaos / Physics | New wave: piecewise-linear map | Tent map + orbit/onset dots; μ = 1 + 0.99·density, pitch reads a delayed orbit sample |
 | 11 | Hénon Map | Chaos / Physics | New wave: 2-D attractor | 2-D attractor scatter; a = 1 + 0.4·density, b = 0.3, move-size onsets, y pitch |
-| 12 | Cellular Automaton | Cellular | nrum seq Cellular on one ring | CA space-time rings, selected generation solid, playhead column |
-| 13 | Life-like CA | Cellular | nrum seq Life mode, adapted to one melodic line | 16×8 torus grid with live cells; `pulses` = warm-up generations, `ca_rule` selects Life/HighLife/Seeds/Day & Night/Dense, `symmetry` selects the seed shape. Each step reads one column; live rows become a scale-degree slot and population drives accent |
+| 12 | Cellular Automaton | Cellular | nrum seq Cellular on one ring | CA space-time rings, selected generation solid, unselected generations dim, playhead column |
+| 13 | Life-like CA | Cellular | nrum seq Life mode, adapted to one melodic line | 16×8 torus grid with every cell drawn (dead dim, live solid); `pulses` = warm-up generations, `ca_rule` selects Life/HighLife/Seeds/Day & Night/Dense, `symmetry` selects the seed shape. Each step reads one column; live rows become a scale-degree slot and population drives accent |
 | 14 | Eulerian Walk | Geometric | `_nMelody_old` Euler | Directed graph, Hierholzer circuit, rest vertex R |
 | 15 | Hilbert Curve | Geometric | New wave: space-filling curve | 2-D Hilbert order grid/path |
 | 16 | Golomb Ruler | Number Theory | `_nMelody_old` Golomb | Ruler marks with every inter-mark gap as an arc |

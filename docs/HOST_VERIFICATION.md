@@ -11,14 +11,16 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 - Build command: `cargo xtask bundle nelody-seq --release`
 - Date: 2026-11-29
 
-The automated checks below were re-run for 1.0.6. The manual host rows below were recorded against
-the 1.0.0 code and have not been re-run for 1.0.6.
+The automated checks below were re-run for 1.0.6. The manual host rows were re-run by hand
+against the 1.0.6 bundles on 2026-11-29: Windows 11 with the MinGW build and CachyOS Linux with
+the native build. The `Build` workflow uploads an MSVC build instead, which has still not been
+loaded on real Windows.
 
 ## Automated checks
 
 | Check | Result | Notes |
 |---|---|---|
-| `cargo test --lib` | **pass** | 220 passed, 2 ignored (2026-11-29, Rust 1.99). |
+| `cargo test --lib` | **pass** | 222 passed, 3 ignored (2026-11-29, Rust 1.99). |
 | Carla CLAP discovery | **pass** | `carla-discovery-native CLAP target/bundled/nelody-seq.clap` reports name `nelody seq`, label `com.nelodyseq.nelodyseq`, category `utility`, 75 input parameters and one MIDI out. |
 | Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker, category `synth` and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
 | CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-29). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
@@ -35,12 +37,17 @@ category can change MIDI routing.
 
 | Host | Version | OS | API | Status | Notes |
 |---|---|---|---|---|---|
-| REAPER | 7.83 | Linux x86_64 | CLAP | untested | Bundle builds; not yet scanned/loaded interactively. |
-| REAPER | 7.83 | Linux x86_64 | VST3 | untested | |
-| Bitwig Studio | installed | Linux x86_64 | CLAP | untested | |
-| Carla | installed | Linux x86_64 | CLAP | untested | |
+| REAPER | 7.83 | CachyOS Linux x86_64 | CLAP | **verified on 2026-11-29** | Manual pass on the v1.0.6 native bundle. |
+| REAPER | 7.83 | CachyOS Linux x86_64 | VST3 | **verified on 2026-11-29** | Manual pass on the v1.0.6 native bundle. |
+| Bitwig Studio | installed | CachyOS Linux x86_64 | CLAP | **verified on 2026-11-29** | Manual pass on the v1.0.6 native bundle. |
+| Bitwig Studio | installed | CachyOS Linux x86_64 | VST3 | **verified on 2026-11-29** | Manual pass on the v1.0.6 native bundle. |
+| Ardour | installed | CachyOS Linux x86_64 | VST3 | **verified on 2026-11-29** | Manual pass on the v1.0.6 native bundle; Ardour does not host CLAP. |
+| Carla | installed | Linux x86_64 | CLAP | untested | Discovery passes; load/editor/MIDI not exercised. |
 | Carla | installed | Linux x86_64 | VST3 | untested | Discovery passes; host load/editor/MIDI not exercised. |
-| Windows | x64 | real or Wine | CLAP/VST3 | untested | Not cross-compiled or loaded. |
+| REAPER | 7.83 | Windows 11 x64 (MinGW) | CLAP | **verified on 2026-11-29** | Manual pass on the v1.0.6 cross-compiled bundle. |
+| REAPER | 7.83 | Windows 11 x64 (MinGW) | VST3 | **verified on 2026-11-29** | Manual pass on the v1.0.6 cross-compiled bundle. |
+| Bitwig Studio | installed | Windows 11 x64 (MinGW) | CLAP | **verified on 2026-11-29** | Manual pass on the v1.0.6 cross-compiled bundle. |
+| Bitwig Studio | installed | Windows 11 x64 (MinGW) | VST3 | **verified on 2026-11-29** | Manual pass on the v1.0.6 cross-compiled bundle. |
 | macOS | — | macOS | CLAP/VST3 | untested | No macOS build has been produced or loaded. |
 
 ## Manual checklist per host/API
@@ -49,5 +56,5 @@ Run every row in `RELEASE_CHECKLIST.md` and record `pass`, `fail` or `n/a` with 
 promote a row to **verified** from a scan alone.
 
 The `Build` workflow runs tests on Linux and Windows on pushes to `main` and pull requests, and
-builds Linux and Windows artifacts on `v*` tags or manual dispatch. The Windows artifacts are still
-unverified; no real Windows or Wine run has been recorded for this plug-in. macOS is not configured.
+builds Linux and Windows artifacts on `v*` tags or manual dispatch. The MinGW bundle is verified on
+real Windows 11; MSVC artifacts are still unverified, and macOS is not configured.

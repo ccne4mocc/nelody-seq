@@ -930,6 +930,7 @@ fn push_view(ui: &AppWindow, v: &View, links: &Mutex<Vec<LinkMark>>) {
     ui.set_view_edges(SharedString::from(v.edges.as_str()));
     ui.set_view_fills(SharedString::from(v.fills.as_str()));
     ui.set_view_solid(SharedString::from(v.solid.as_str()));
+    ui.set_view_dim(SharedString::from(v.dim.as_str()));
     ui.set_view_slid(SharedString::from(v.slid.as_str()));
     ui.set_view_jumped(SharedString::from(v.jumped.as_str()));
     ui.set_view_lines(SharedString::from(v.lines.as_str()));
@@ -1397,6 +1398,9 @@ impl Editor for SlintEditor {
             let rows = mode_rows();
             ui.set_mode_menu_height(mode_menu_height(&rows));
             ui.set_mode_rows(ModelRc::new(VecModel::from(rows)));
+            ui.set_mode_names(ModelRc::new(VecModel::from(
+                <Mode as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+            )));
             let folder = setup_midi_dir.lock().map(|d| d.clone()).unwrap_or_default();
             ui.set_midi_folder(SharedString::from(folder));
             ui.set_midi_folder_placeholder(SharedString::from(
@@ -2379,6 +2383,14 @@ mod tests {
             normalize_folder_for(r"C:\Users\Administrator\Desktop", true),
             r"C:\Users\Administrator\Desktop"
         );
+        assert_eq!(
+            normalize_folder_for(r"C:/Users\Administrator/Music", true),
+            r"C:\Users\Administrator\Music"
+        );
+        assert_eq!(
+            normalize_folder_for(r"C:\Users/Administrator\Music", true),
+            r"C:\Users\Administrator\Music"
+        );
         // Explorer's "Copy as path" adds quotes; pasting them must not create a folder named
         // `"C:\...`.
         assert_eq!(
@@ -3011,6 +3023,149 @@ mod tests {
         println!("wrote {frames} frames to {}", dir.display());
     }
 
+    /// Parameters chosen so each generator's panel shows the structure it is named for.
+    fn gif_params(kind: Mode) -> GenParams {
+        let (steps, pulses, density, phase, ca_rule, symmetry, osc_wave, osc_rate, seed) = match kind {
+            Mode::Euclidean => (16, 5, 0.70, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Oscillator => (16, 8, 0.65, 0.0, 30, 4, 2, 2.0, 0.271),
+            Mode::LSystem => (64, 10, 0.70, 0.25, 30, 4, 0, 2.0, 0.271),
+            Mode::Dice => (16, 3, 0.80, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Markov => (32, 8, 0.65, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Bernoulli => (32, 8, 0.40, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Brownian => (64, 8, 0.30, 0.20, 30, 4, 0, 2.0, 0.271),
+            Mode::LevyFlight => (64, 8, 0.30, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Logistic => (32, 8, 0.70, 0.0, 30, 4, 0, 2.0, 0.30),
+            Mode::CircleMap => (16, 5, 0.60, 0.20, 30, 4, 0, 2.0, 0.271),
+            Mode::TentMap => (32, 8, 0.70, 0.0, 30, 4, 0, 2.0, 0.20),
+            Mode::HenonMap => (32, 8, 0.70, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Cellular => (32, 8, 0.60, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Life => (32, 8, 0.60, 0.0, 0, 4, 0, 2.0, 0.271),
+            Mode::Eulerian => (16, 4, 0.80, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::HilbertCurve => (16, 3, 0.70, 0.25, 30, 4, 0, 2.0, 0.271),
+            Mode::Golomb => (16, 5, 0.80, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Sieve => (32, 2, 0.70, 0.0, 60, 4, 0, 2.0, 0.271),
+            Mode::Fibonacci => (32, 5, 0.70, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::ThueMorse => (32, 10, 0.70, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::RudinShapiro => (32, 10, 0.70, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::UlamPrimes => (64, 8, 0.60, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Tonnetz => (16, 4, 0.60, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::Arpeggiator => (32, 4, 0.80, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::WalkingBass => (32, 4, 0.80, 0.0, 30, 4, 0, 2.0, 0.271),
+            Mode::AcidRandom | Mode::AcidEuclid | Mode::AcidMarkov | Mode::AcidMotif | Mode::AcidShift => {
+                (16, 10, 0.80, 0.0, 30, 4, 0, 2.0, 0.271)
+            }
+        };
+        GenParams {
+            kind, steps, length: steps as f32, pulses, density, phase,
+            ca_rule, symmetry, osc_wave, osc_rate, seed,
+            accent: 0.8, slide: 0.3, octave: 0.15,
+            ..GenParams::default()
+        }
+    }
+
+    /// Render the cyan mode tour for `assets/nelody-seq.gif`.
+    #[test]
+    #[ignore = "writes the mode-tour frames"]
+    fn write_mode_gif_frames() {
+        use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+        use slint::platform::{Platform, WindowAdapter};
+        use std::io::Write as _;
+        use std::rc::Rc;
+        use std::time::{Duration, Instant};
+
+        struct TestPlatform { window: Rc<MinimalSoftwareWindow>, start: Instant }
+        impl Platform for TestPlatform {
+            fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+                Ok(self.window.clone())
+            }
+            fn duration_since_start(&self) -> Duration { self.start.elapsed() }
+        }
+
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(TestPlatform { window: window.clone(), start: Instant::now() })).unwrap();
+        window.set_size(slint::PhysicalSize::new(WIDTH, HEIGHT));
+        let ui = AppWindow::new().unwrap();
+        let p = MelodyParams::default();
+        ui.set_mode_names(ModelRc::new(VecModel::from(
+            <Mode as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
+        ui.set_mode_rows(ModelRc::new(VecModel::from(mode_rows())));
+        ui.set_mode_order(ModelRc::new(VecModel::from(mode_order())));
+        ui.set_preset_names(ModelRc::new(VecModel::from(
+            PRESETS.iter().map(|preset| SharedString::from(preset.name)).collect::<Vec<_>>(),
+        )));
+        ui.set_scale_names(ModelRc::new(VecModel::from(
+            <Tuning as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
+        ui.set_rate_names(ModelRc::new(VecModel::from(
+            <Rate as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
+        ui.set_app_version(crate::contact::VERSION.into());
+        ui.set_tuning_name("Minor".into());
+        ui.set_root_pc(0);
+        ui.set_octaves(2);
+        ui.set_nts_on(false);
+        ui.set_edo_active(false);
+        ui.set_rate(3);
+        ui.set_steps_per_beat(4.0);
+        ui.set_view_mode(1);
+        ui.set_edit_mode(0);
+        let colors = crate::Theme::Forest.colors();
+        let palette = ui.global::<Theme>();
+        palette.set_c1(rgb(colors[0])); palette.set_c2(rgb(colors[1])); palette.set_c3(rgb(colors[2]));
+        palette.set_hi(rgb(colors[3])); palette.set_bg1(rgb(colors[4])); palette.set_bg2(rgb(colors[5])); palette.set_bg3(rgb(colors[6]));
+        palette.set_surface(rgb(colors[7])); palette.set_control(rgb(colors[8])); palette.set_control_hover(rgb(colors[9]));
+        palette.set_text(rgb(colors[10])); palette.set_text_muted(rgb(colors[11])); palette.set_border(rgb(colors[12]));
+        palette.set_cell_off(rgb(colors[13])); palette.set_on_accent(rgb(colors[14]));
+        ui.global::<FocusRing>().set_color(rgb(colors[3]));
+        ui.set_theme_index(crate::Theme::Forest.to_index() as i32);
+        ui.show().unwrap();
+
+        let dir = std::env::temp_dir().join("nelody-seq-gif");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut buffer = vec![slint::Rgb8Pixel::new(0, 0, 0); (WIDTH * HEIGHT) as usize];
+        let mut frame = 0usize;
+        let loop_pitch = p.pitch_values_base();
+        let loop_cache = Mutex::new(LoopCache::default());
+        for kind in Mode::display_order() {
+            let g = gif_params(kind);
+            let pattern = crate::sequence::generate(&g);
+            let n = g.steps;
+            ui.set_mode(kind.to_index() as i32);
+            ui.set_mode_group(kind.group().rank() as i32);
+            ui.set_steps(n as f32);
+            ui.set_pulses(g.pulses as f32);
+            ui.set_density(g.density);
+            ui.set_probability(g.probability);
+            ui.set_velocity(g.velocity);
+            ui.set_seed(g.seed);
+            ui.set_phase(g.phase);
+            ui.set_osc_rate(g.osc_rate);
+            ui.set_osc_wave(g.osc_wave as i32);
+            ui.set_ca_rule(g.ca_rule as f32);
+            ui.set_symmetry(g.symmetry as f32);
+            ui.set_accent(g.accent);
+            ui.set_slide(g.slide);
+            ui.set_octave(g.octave);
+            ui.set_mode_math(crate::help::math(&g).into());
+            push_loop(&ui, &p, &pattern, &loop_pitch, &g, &loop_cache);
+            for cur in [0usize, n / 2] {
+                let cur = cur.min(n - 1) as i32;
+                ui.set_current_step(cur);
+                push_view(&ui, &view::build(kind, &pattern, n, cur, p.root.value(), g.osc_wave), &Mutex::new(Vec::<LinkMark>::new()));
+                slint::platform::update_timers_and_animations();
+                window.draw_if_needed(|renderer| { renderer.render(&mut buffer, WIDTH as usize); });
+                let path = dir.join(format!("frame-{frame:03}.ppm"));
+                let mut out = std::io::BufWriter::new(std::fs::File::create(&path).unwrap());
+                write!(out, "P6\n{WIDTH} {HEIGHT}\n255\n").unwrap();
+                for px in &buffer { out.write_all(&[px.r, px.g, px.b]).unwrap(); }
+                frame += 1;
+            }
+        }
+        println!("wrote {frame} frames to {}", dir.display());
+    }
+
     /// Render the editor's key states to PPM stills for design review.
     /// `cargo test --lib write_ui_stills -- --ignored --nocapture`.
     #[test]
@@ -3070,6 +3225,9 @@ mod tests {
         ui.set_mode_math(crate::help::math(&gen_key).into());
         ui.set_rate(3);
         ui.set_mode_rows(ModelRc::new(VecModel::from(mode_rows())));
+        ui.set_mode_names(ModelRc::new(VecModel::from(
+            <Mode as Enum>::variants().iter().map(|name| SharedString::from(*name)).collect::<Vec<_>>(),
+        )));
         ui.set_mode_order(ModelRc::new(VecModel::from(mode_order())));
         ui.set_preset_names(ModelRc::new(VecModel::from(
             PRESETS.iter().map(|preset| SharedString::from(preset.name)).collect::<Vec<_>>(),
@@ -3142,6 +3300,18 @@ mod tests {
             write!(out, "P6\n{WIDTH} {HEIGHT}\n255\n").unwrap();
             for px in &buffer { out.write_all(&[px.r, px.g, px.b]).unwrap(); }
         };
+        // A mode shot must render that mode's own view, not the initial Euclidean pattern.
+        let show_mode = |kind: Mode, cur: i32| {
+            let g = GenParams { kind, steps: 32, pulses: 5, density: 0.7, probability: 1.0, ..gen_key };
+            let pat = crate::sequence::generate(&g);
+            let view = view::build(kind, &pat, pat.steps, cur, p.root.value(), g.osc_wave);
+            push_view(&ui, &view, &Mutex::new(Vec::<LinkMark>::new()));
+            ui.set_steps(32.0);
+            ui.set_current_step(cur);
+            ui.set_mode(kind.to_index() as i32);
+            ui.set_mode_group(kind.group().rank() as i32);
+            ui.set_mode_math(crate::help::math(&g).into());
+        };
 
         shot("default");
         ui.set_randomize_after_lengths(256.0);
@@ -3207,14 +3377,13 @@ mod tests {
         ui.set_rate_menu_open(true);
         shot("rate");
         ui.set_rate_menu_open(false);
-        ui.set_mode(Mode::Markov.to_index() as i32);
-        ui.set_mode_group(Mode::Markov.group().rank() as i32);
+        show_mode(Mode::Markov, 10);
         shot("markov");
-        ui.set_mode(Mode::Cellular.to_index() as i32);
-        ui.set_mode_group(Mode::Cellular.group().rank() as i32);
+        show_mode(Mode::Cellular, 10);
         shot("cellular");
-        ui.set_mode(Mode::Oscillator.to_index() as i32);
-        ui.set_mode_group(Mode::Oscillator.group().rank() as i32);
+        show_mode(Mode::Life, 10);
+        shot("life");
+        show_mode(Mode::Oscillator, 10);
         shot("oscillator");
         ui.set_mode(0);
         ui.set_mode_group(0);
@@ -3228,8 +3397,7 @@ mod tests {
         shot("magenta");
         apply_palette(crate::Theme::Forest);
         shot("cyan");
-        ui.set_mode(Mode::AcidRandom.to_index() as i32);
-        ui.set_mode_group(Mode::AcidRandom.group().rank() as i32);
+        show_mode(Mode::AcidRandom, 10);
         shot("acid");
         println!("wrote stills to {}", dir.display());
     }

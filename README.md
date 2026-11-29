@@ -164,14 +164,14 @@ instance.
 
 ## Status and limitations
 
-- Not release-certified. The automated CLAP and Carla checks pass; every DAW still needs a manual
-  smoke test.
+- Manual host smoke tests pass for v1.0.6 on Windows 11 (Bitwig Studio and REAPER; CLAP and VST3;
+  MinGW build) and on CachyOS Linux (Ardour VST3; Bitwig Studio and REAPER, CLAP and VST3).
 - `clap-validator` passes 33 tests with 11 skipped and 0 failures on the pinned `nice-plug` fork.
   `pluginval` has not been run.
 - The Linux bundles build and their shared libraries resolve cleanly. Windows bundles are built
-  by the `Build` workflow on `v*` tags or manual dispatch, but have not been verified on real
-  hardware; macOS is not configured.
-- Fixed UI size (860×840).
+  by the `Build` workflow on `v*` tags or manual dispatch; the MinGW bundle is verified on real
+  Windows 11, MSVC artifacts are still unverified, and macOS is not configured.
+- Fixed logical UI size (860×840 at 100%), with a 60–100% editor scale in Settings.
 - Screen readers are a decided gap for this release: the controls declare roles and labels, but the
   vendored Slint backend produces no accessibility tree. Keyboard operation and visible focus are
   complete; see `docs/ACCESSIBILITY.md`.

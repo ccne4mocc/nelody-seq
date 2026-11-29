@@ -33,8 +33,6 @@ export global Type {
     // The active generator name on the field banner.
     // The one poster-size reading on the banner.
     out property <length> poster: 34px;
-    // The two utility-footer counts.
-    out property <length> numeral: 22px;
     // Secondary banner labels.
     out property <length> mode: 13px;
     // Panel headings inside drawers and the settings sheet.
@@ -77,6 +75,8 @@ component Selector inherits Rectangle {
     in property <[string]> options;
     in property <int> current;
     in property <length> text-size: Type.caption;
+    // The Settings view-scale selector is click-only: scrolling past it must scroll the drawer.
+    in property <bool> wheel-steps: true;
     callback selected(int);
     height: 28px;
     HorizontalLayout {
@@ -86,7 +86,7 @@ component Selector inherits Rectangle {
             background: ta.has-hover ? Theme.control-hover : Theme.control;
             if i == root.current: Rectangle {
                 border-radius: 0px;
-                background: Theme.text;
+                background: @linear-gradient(90deg, Theme.c1 0%, Theme.c2 52%, Theme.c3 100%);
             }
             Text {
                 width: parent.width; height: parent.height;
@@ -101,7 +101,9 @@ component Selector inherits Rectangle {
                 clicked => { root.selected(i); }
                 // Enum parameters (rate, waveform, theme) can be stepped with the wheel too.
                 scroll-event(e) => {
-                    if (e.delta-y != 0px) {
+                    if (!root.wheel-steps) {
+                        reject
+                    } else if (e.delta-y != 0px) {
                         root.selected((root.current + (e.delta-y > 0px ? -1 : 1)) < 0 ? 0 : ((root.current + (e.delta-y > 0px ? -1 : 1)) >= root.options.length ? root.options.length - 1 : root.current + (e.delta-y > 0px ? -1 : 1)));
                         accept
                     } else {
@@ -169,12 +171,11 @@ component WavePicker inherits Rectangle {
 component ScopeChip inherits Rectangle {
     in property <string> label;
     in property <bool> active;
-    in property <string> hint: "Include " + root.label + " in RANDOMIZE";
+    in property <string> hint: "Toggle this RANDOMIZE group";
     callback toggled();
     height: 24px; border-radius: 0px;
     background: root.active ? Theme.c1 : (ta.has-hover ? Theme.control-hover : Theme.control);
-    border-width: 1px; border-color: root.active ? Theme.c1 : Theme.border;
-    Text { text: root.label; color: root.active ? Theme.on-accent : Theme.text; font-size: Type.label; letter-spacing: 0.8px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+    Text { text: root.label; color: root.active ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
     ta := TipTouch { hint: root.hint; clicked => { root.toggled(); } }
 }
 
@@ -183,18 +184,16 @@ component TuningChip inherits Rectangle {
     in property <string> label;
     in property <string> value;
     in property <bool> active: false;
-    // Center the label/value, used by the scale picker so it matches its dropdown entries.
-    in property <bool> centered: false;
     // The scale chip opens a panel, so a wheel there must not toggle it once per notch.
     in property <bool> wheel-cycles: true;
-    in property <length> text-size: Type.caption;
+    in property <length> text-size: Type.value;
     in property <string> hint: "Click or scroll to change " + root.label;
     callback cycled();
-    height: 29px; border-radius: 0px;
+    height: 28px; border-radius: 0px;
     background: root.active ? Theme.c1 : (ta.has-hover ? Theme.control-hover : Theme.control);
     border-width: 1px; border-color: root.active ? Theme.c1 : Theme.border;
-    Text { x: 6px; y: 1px; width: parent.width - 12px; height: 13px; visible: root.label != ""; text: root.label; color: root.active ? Theme.on-accent : Theme.text-muted; font-size: 9px; letter-spacing: 0.8px; horizontal-alignment: root.centered ? center : left; vertical-alignment: center; overflow: elide; }
-    Text { x: 6px; y: root.label != "" ? 14px : 0px; width: parent.width - 12px; height: root.label != "" ? 14px : parent.height; text: root.value; color: root.active ? Theme.on-accent : Theme.text; font-size: root.text-size; horizontal-alignment: root.centered ? center : left; vertical-alignment: center; overflow: elide; }
+    Text { x: 6px; width: parent.width - 12px; height: parent.height; visible: root.label != ""; text: root.label; color: root.active ? Theme.on-accent : Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide; }
+    Text { x: 6px; width: parent.width - 12px; height: parent.height; text: root.value; color: root.active ? Theme.on-accent : Theme.text; font-size: root.text-size; horizontal-alignment: right; vertical-alignment: center; overflow: elide; }
     ta := TipTouch {
         hint: root.hint;
         clicked => { root.cycled(); }
@@ -208,8 +207,6 @@ component OptSlider inherits Rectangle {
     in property <Opt> opt;
     // Strip index used to address the shared editing session. The caller passes 0..25.
     in property <int> index: -1;
-    // The utility footer sets the counts as numerals: no rail, no handle, one hairline at the foot.
-    in property <bool> readout: false;
     // Non-negative values are registered as modulation drop targets.
     in property <int> mod-target: -1;
     in property <string> hint: "Drag or scroll to set " + root.opt.label + " · double-click to type";
@@ -233,7 +230,7 @@ component OptSlider inherits Rectangle {
             ModRegistry.register(root.mod-target, root.visible, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
         }
     }
-    height: root.readout ? 32px : 27px;
+    height: 27px;
     border-radius: 0px; background: transparent;
     out property <bool> editing: root.index >= 0 && OptEdit.index == root.index;
     property <bool> focus-pending: false;
@@ -263,17 +260,16 @@ component OptSlider inherits Rectangle {
     }
 
     // Phase Field fader: a 4px measured rail with one square phosphor handle.
-    // The footer readout trades both for the count and one hairline at the foot.
     property <float> value01: Math.clamp((root.opt.value - root.opt.min) / Math.max(root.opt.max - root.opt.min, 0.0001), 0, 1);
-    if !root.readout: Rectangle { x: 0px; y: 19px; width: parent.width; height: 4px; background: Theme.border; }
-    if !root.readout: Rectangle { x: 0px; y: 19px; width: parent.width * root.value01; height: 4px; background: Theme.c1; }
-    if !root.readout: Rectangle {
+    Rectangle { x: 0px; y: 19px; width: parent.width; height: 4px; background: Theme.border; }
+    Rectangle { x: 0px; y: 19px; width: parent.width * root.value01; height: 4px; background: Theme.c1; }
+    Rectangle {
         x: Math.max(0px, Math.min(parent.width - 10px, parent.width * root.value01 - 5px));
         y: 16px; width: 10px; height: 10px;
         background: Theme.c1; border-width: 2px; border-color: Theme.bg1;
     }
     // Second, thinner bar: base → current modulated value, with a band for the linked LFO depth.
-    if !root.readout && root.modview.linked: Rectangle {
+    if root.modview.linked: Rectangle {
         x: parent.width * root.mod-band-low;
         y: 18px;
         width: parent.width * Math.max(0, root.mod-band-high - root.mod-band-low);
@@ -281,7 +277,7 @@ component OptSlider inherits Rectangle {
         background: Theme.c3;
         opacity: 0.25;
     }
-    if !root.readout && root.modview.linked: Rectangle {
+    if root.modview.linked: Rectangle {
         x: parent.width * Math.min(root.mod-base01, root.mod-value01);
         y: 19px;
         width: parent.width * Math.abs(root.mod-value01 - root.mod-base01);
@@ -289,24 +285,9 @@ component OptSlider inherits Rectangle {
         background: Theme.c3;
         opacity: 0.95;
     }
-    if !root.readout && root.modview.linked: Rectangle {
+    if root.modview.linked: Rectangle {
         x: Math.max(0px, Math.min(parent.width - 2px, parent.width * root.mod-value01 - 1px));
         y: 16px; width: 2px; height: 10px;
-        background: Theme.hi;
-    }
-    // A linked readout keeps the flat rule: the band turns its segment amber and the red tick
-    // marks the current value, without reintroducing a handle.
-    if root.readout: Rectangle { x: 0px; y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.border; }
-    if root.readout && root.modview.linked: Rectangle {
-        x: parent.width * root.mod-band-low;
-        y: parent.height - 1px;
-        width: parent.width * Math.max(0, root.mod-band-high - root.mod-band-low);
-        height: 1px;
-        background: Theme.c3;
-    }
-    if root.readout && root.modview.linked: Rectangle {
-        x: Math.max(0px, Math.min(parent.width - 2px, parent.width * root.mod-value01 - 1px));
-        y: parent.height - 4px; width: 2px; height: 3px;
         background: Theme.hi;
     }
     if root.editing: Rectangle { x: 0px; y: parent.height - 2px; width: parent.width; height: 1px; background: Theme.c1; }
@@ -372,11 +353,11 @@ component OptSlider inherits Rectangle {
     editor := Rectangle {
         visible: root.editing;
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.hi;
+        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.c2;
         entry := TextInput {
             x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
             text: OptEdit.draft;
-            color: Theme.text; font-size: root.readout ? Type.slider-value : Type.value;
+            color: Theme.text; font-size: Type.value;
             horizontal-alignment: right; vertical-alignment: center;
             edited => { OptEdit.draft = self.text; }
             accepted => { root.commit-entry(); }
@@ -406,7 +387,7 @@ component OptSlider inherits Rectangle {
     }
     if root.mod-hover: Rectangle {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
-        border-radius: 0px; border-width: 2px; border-color: Theme.hi;
+        border-radius: 0px; border-width: 2px; border-color: Theme.c2;
         background: transparent;
     }
     // Timer-driven registration avoids Slint 1.16 property recursion in the position handler.
@@ -478,19 +459,8 @@ component OptSlider inherits Rectangle {
             }
         }
     }
-    // The footer counts are read left under their label: a 9px caption over a 22px light numeral.
-    if root.readout: Text {
-        x: 0px; y: 0px; width: parent.width; height: 12px;
-        text: root.opt.label; color: Theme.text-muted; font-size: Type.label;
-        letter-spacing: 0.8px; vertical-alignment: center;
-    }
-    if root.readout: Text {
-        x: 0px; y: 10px; width: parent.width; height: 21px;
-        text: root.opt.text; color: Theme.text; font-size: Type.numeral;
-        font-weight: 300; horizontal-alignment: left; vertical-alignment: center;
-    }
-    if !root.readout: Text { x: 0px; y: 2px; width: parent.width - 62px; height: 14px; text: root.opt.label; color: Theme.text-muted; font-size: Type.slider-label; letter-spacing: 0.8px; vertical-alignment: center; }
-    if !root.readout: Text { x: parent.width - 60px; y: 2px; width: 60px; height: 14px; text: root.opt.text; color: Theme.text; font-size: Type.slider-value; horizontal-alignment: right; vertical-alignment: center; }
+    Text { x: 0px; y: 2px; width: parent.width - 62px; height: 14px; text: root.opt.label; color: Theme.text-muted; font-size: Type.slider-label; letter-spacing: 0.8px; vertical-alignment: center; }
+    Text { x: parent.width - 60px; y: 2px; width: 60px; height: 14px; text: root.opt.text; color: Theme.text; font-size: Type.slider-value; horizontal-alignment: right; vertical-alignment: center; }
 }
 // Icon key in the function strip: the same 24px square used by the nrum toolbar.
 component LfoChip inherits Rectangle {
@@ -667,7 +637,7 @@ component NumBox inherits Rectangle {
 
     height: 26px;
     border-radius: 0px;
-    background: transparent; border-width: 1px; border-color: Theme.border;
+    background: Theme.control; border-width: 1px; border-color: Theme.border;
     horizontal-stretch: 1;
     // True while the numeric editor is open, so Rust can keep host shortcuts out of typing.
     out property <bool> editing: root.edit-open;
@@ -704,16 +674,16 @@ component NumBox inherits Rectangle {
     }
 
     Text {
-        x: 6px; y: 1px; width: parent.width - 12px; height: 13px;
+        x: 6px; width: parent.width - 12px; height: parent.height;
         text: root.label;
-        color: Theme.text-muted; font-size: 9px; letter-spacing: 0.8px; vertical-alignment: center; overflow: elide;
+        color: Theme.text-muted; font-size: Type.caption; vertical-alignment: center; overflow: elide;
     }
     Text {
         visible: !root.edit-open;
-        x: 6px; y: 14px; width: parent.width - (root.compact ? 12px : 54px); height: parent.height - 15px;
+        x: 6px; width: parent.width - (root.compact ? 12px : 54px); height: parent.height;
         text: root.display != "" ? root.display : root.format-value(root.value);
         color: Theme.text; font-size: Type.value;
-        horizontal-alignment: left; vertical-alignment: center;
+        horizontal-alignment: right; vertical-alignment: center;
     }
     if root.modview.linked: Rectangle {
         x: 1px + (parent.width - 35px) * root.mod-band-low;
@@ -779,7 +749,7 @@ component NumBox inherits Rectangle {
     editor := Rectangle {
         visible: root.edit-open;
         x: 1px; y: 1px; width: parent.width - (root.compact ? 2px : 49px); height: parent.height - 2px;
-        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.hi;
+        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.c2;
         entry := TextInput {
             x: 5px; y: 0px; width: parent.width - 10px; height: parent.height;
             text: root.draft;
@@ -815,7 +785,7 @@ component NumBox inherits Rectangle {
     }
     if root.mod-hover: Rectangle {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
-        border-radius: 0px; border-width: 2px; border-color: Theme.hi;
+        border-radius: 0px; border-width: 2px; border-color: Theme.c2;
         background: transparent;
     }
     // Timer-driven registration avoids a Slint 1.16 property-recursion panic.
@@ -971,7 +941,7 @@ component RateField inherits Rectangle {
     editor := Rectangle {
         visible: root.edit-open;
         x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
-        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.hi;
+        border-radius: 0px; background: Theme.surface; border-width: 1px; border-color: Theme.c2;
         entry := TextInput {
             x: 6px; y: 0px; width: parent.width - 12px; height: parent.height;
             text: root.draft;
@@ -1088,6 +1058,8 @@ component ModePanel inherits Rectangle {
     in property <string> edges: "M0 0";
     in property <string> fills: "M0 0";
     in property <string> solid: "M0 0";
+    // Automata history: unselected generations and dead Life cells.
+    in property <string> dim: "M0 0";
     // Acid tone classes: slid notes and octave-jumped notes get their own colour.
     in property <string> slid: "M0 0";
     in property <string> jumped: "M0 0";
@@ -1125,6 +1097,7 @@ component ModePanel inherits Rectangle {
     }
     Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.edges; fill: transparent; stroke: Theme.text-muted.with-alpha(0.75); stroke-width: 1px; }
     Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.fills; fill: Theme.c1.with-alpha(0.08); }
+    Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.dim; fill: Theme.c1.with-alpha(0.30); }
     Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.solid; fill: Theme.c1.with-alpha(0.85); }
     Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.slid; fill: Theme.c3.with-alpha(0.85); }
     Path { x: root.draw-offset-x; y: root.draw-offset-y; width: root.side; height: root.side; viewbox-x: 0; viewbox-y: 0; viewbox-width: 210; viewbox-height: 210; commands: root.jumped; fill: Theme.hi.with-alpha(0.85); }
@@ -1141,7 +1114,7 @@ component ModePanel inherits Rectangle {
         // the rest step back only while a real mark exists for the held step.
         opacity: !root.xray-active || root.xray-step < 0 || linked ? 1.0 : 0.28;
         // The current step is a red ring on an ink/paper fill, so its label keeps full contrast.
-        background: n.cur ? Theme.text : (n.on ? Theme.c1 : Theme.cell-off);
+        background: n.cur ? Theme.text : (n.on ? Theme.c1 : Theme.border.with-alpha(0.85));
         border-width: n.cur || linked ? 2px : 1px;
         border-color: n.cur || linked ? Theme.hi : Theme.border;
         // Canvas labels scale with the drawing, so they follow the node radius, not a text role.
@@ -1627,6 +1600,7 @@ export component AppWindow inherits Window {
     in property <string> view-edges: "M0 0";
     in property <string> view-fills: "M0 0";
     in property <string> view-solid: "M0 0";
+    in property <string> view-dim: "M0 0";
     in property <string> view-slid: "M0 0";
     in property <string> view-jumped: "M0 0";
     in property <string> view-lines: "M0 0";
@@ -1856,15 +1830,7 @@ export component AppWindow inherits Window {
     pure function regen-label(mode: int) -> string {
         return "Regenerate after";
     }
-    property <[string]> mode-names: [
-        "Euclidean", "Golomb Ruler", "Logistic Map", "Eulerian Walk", "Arnold Circle Map",
-        "Mozart Dice", "Tonnetz Walk", "Cellular Automaton", "Markov Walk", "Oscillator / Phase",
-        "L-System Grammar", "Xenakis Sieve", "Fibonacci / Sturmian", "Bernoulli",
-        "Acid Random", "Acid Euclid", "Acid Markov", "Acid Motif", "Acid Shift Register",
-        "Thue-Morse", "Rudin-Shapiro", "Brownian Walk", "Lévy Flight", "Tent Map",
-        "Hénon Map", "Arpeggiator", "Walking Bass", "Hilbert Curve", "Ulam Spiral Primes",
-        "Life-like CA"
-    ];
+    in property <[string]> mode-names;
     property <[string]> mode-help: [
         "Places pulses as evenly as possible around the step ring, then walks the pitch contour by 1/φ per onset. Density thins the onsets; Seed and Phase move the whole necklace.",
         "Samples one of eight waveforms at each step. The waveform supplies the pitch contour while the requested hits are placed as a Euclidean rhythm, so the drawn curve is the melody's shape without clustering every onset at a peak.",
@@ -2006,7 +1972,7 @@ export component AppWindow inherits Window {
                         Path { x: 9px; y: 7px; width: 13px; height: 10px; viewbox-width: 13; viewbox-height: 10; commands: "M0 5 H11 M6 0 L11 5 L6 10"; stroke: Theme.on-accent; stroke-width: 1.4px; fill: transparent; }
                     }
                     if generate-touch.has-focus: Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-width: 1px; border-color: Theme.hi; background: transparent; }
-                    generate-touch := TipTouch { hint: "Create a new deterministic variation of the current generator"; clicked => { root.generate-pressed(); } }
+                    generate-touch := TipTouch { hint: "Create a new deterministic variation of the current generator"; clicked => { root.regen-pulse = true; root.generate-pressed(); } }
                 }
                 Rectangle {
                     width: 104px; height: 30px; background: randomize-touch.has-hover ? Theme.control-hover : transparent;
@@ -2017,12 +1983,32 @@ export component AppWindow inherits Window {
                 Rectangle {
                     width: 30px; height: 30px; background: settings-touch.has-hover ? Theme.control-hover : transparent;
                     border-width: 1px; border-color: Theme.border;
-                    Path { x: 8px; y: 8px; width: 14px; height: 14px; viewbox-width: 14; viewbox-height: 14; commands: "M2 11 V5 M7 11 V2 M12 11 V7"; stroke: Theme.text; stroke-width: 1.5px; fill: transparent; }
+                    Rectangle { x: 8px; y: 9px; width: 14px; height: 1px; background: Theme.text; }
+                    Rectangle { x: 8px; y: 14px; width: 14px; height: 1px; background: Theme.text; }
+                    Rectangle { x: 8px; y: 19px; width: 14px; height: 1px; background: Theme.text; }
+                    Rectangle { x: 11px; y: 7px; width: 1px; height: 4px; background: Theme.text; }
+                    Rectangle { x: 17px; y: 12px; width: 1px; height: 4px; background: Theme.text; }
+                    Rectangle { x: 13px; y: 18px; width: 1px; height: 4px; background: Theme.text; }
                     settings-touch := TipTouch { hint: "Open settings: theme, presets, limits, export, logging and credits"; clicked => { root.tuning-open = false; root.rate-menu-open = false; root.settings-open = !root.settings-open; if (root.settings-open) { root.matrix-open = false; } } }
                 }
             }
             HorizontalLayout {
                 height: 20px; spacing: 8px;
+                Rectangle {
+                    width: 12px; height: parent.height; background: transparent;
+                    Path {
+                        x: 0px; y: 4px; width: 12px; height: 12px;
+                        viewbox-width: 12; viewbox-height: 12;
+                        commands: "M1 3.5 H11 V8.5 H1 Z M4.5 3.5 V8.5 M7.5 3.5 V8.5";
+                        fill: transparent; stroke: Theme.text; stroke-width: 1.1px;
+                    }
+                    Path {
+                        x: 0px; y: 4px; width: 12px; height: 12px;
+                        viewbox-width: 12; viewbox-height: 12;
+                        commands: "M3.5 3.5 H4.5 V5.5 H3.5 Z M6.5 3.5 H7.5 V5.5 H6.5 Z";
+                        fill: Theme.text; stroke: transparent;
+                    }
+                }
                 Text { text: "NELODY SEQ"; color: Theme.text; font-size: Type.label; letter-spacing: 2.4px; vertical-alignment: center; }
                 Rectangle { width: 1px; height: 10px; background: Theme.border; }
                 Text { width: 150px; text: root.track-name != "" ? root.track-name : "CH 01"; color: Theme.text-muted; font-size: Type.label; letter-spacing: 2.4px; vertical-alignment: center; overflow: elide; }
@@ -2053,7 +2039,7 @@ export component AppWindow inherits Window {
             height: 380px;
             ModePanel {
                 x: 0px; y: 0px; width: root.view-width; field-height: 380px;
-                nodes: root.view-nodes; edges: root.view-edges; fills: root.view-fills; solid: root.view-solid; slid: root.view-slid; jumped: root.view-jumped; lines: root.view-lines; hand: root.view-hand;
+                nodes: root.view-nodes; edges: root.view-edges; fills: root.view-fills; solid: root.view-solid; dim: root.view-dim; slid: root.view-slid; jumped: root.view-jumped; lines: root.view-lines; hand: root.view-hand;
                 reduce-motion: root.reduce-motion;
                 xray-step: root.hover-step;
                 xray-active: root.xray-active;
@@ -2625,19 +2611,18 @@ export component AppWindow inherits Window {
         }
         Rectangle { height: 1px; background: Theme.border; }
         Rectangle { height: 6px; }
-        // Footer utility row: two counter readouts, the scope key and the export action.
+        // Footer utility row: two fader rows, the scope key and the export action.
         Rectangle {
             height: 34px;
             background: Theme.c1.with-alpha(0.04);
             HorizontalLayout {
                 height: parent.height;
-                padding-top: 1px; padding-bottom: 1px;
+                padding-top: 3px; padding-bottom: 3px;
                 spacing: 4px; alignment: center;
-                OptSlider { readout: true; width: 300px; index: 12; mod-target: 13; hint: "Randomize the enabled groups after this many loop lengths · 0 = off"; opt: root.opts[12]; changed(v) => { root.set-opt(12, v); } }
+                OptSlider { width: 300px; index: 12; mod-target: 13; hint: "Randomize the enabled groups after this many loop lengths · 0 = off"; opt: root.opts[12]; changed(v) => { root.set-opt(12, v); } }
                 Rectangle {
                     width: 24px; height: 24px;
                     background: root.scope-menu-open ? Theme.c2 : (scope-touch.has-hover ? Theme.control-hover : Theme.control);
-                    border-width: 1px; border-color: root.scope-menu-open ? Theme.c2 : Theme.border;
                     Path { x: 6px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M1 3 H11 M1 6 H11 M1 9 H11 M4 2 V4 M8 5 V7 M3 8 V10"; fill: transparent; stroke: root.scope-menu-open ? Theme.on-accent : Theme.text; stroke-width: 1.1px; }
                     scope-touch := TipTouch { hint: "Toggle this group for RANDOMIZE";
                         clicked => {
@@ -2649,13 +2634,13 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                OptSlider { readout: true; width: 320px; index: 10; mod-target: 12; hint: "Generate a new variation after this many loop lengths · 0 = off"; opt: root.opts[10]; changed(v) => { root.set-opt(10, v); } }
+                OptSlider { width: 320px; index: 10; mod-target: 12; hint: "Generate a new variation after this many loop lengths · 0 = off"; opt: root.opts[10]; changed(v) => { root.set-opt(10, v); } }
                 Rectangle { horizontal-stretch: 1; }
                 Rectangle {
                     width: 104px; height: 24px;
                     background: export-touch.has-hover ? Theme.c1 : transparent;
                     border-width: 1px; border-color: Theme.c1;
-                    Text { x: 9px; width: parent.width - 38px; height: parent.height; text: "EXPORT MIDI"; color: export-touch.has-hover ? Theme.on-accent : Theme.c1; font-size: Type.label; font-weight: 700; letter-spacing: 0.8px; vertical-alignment: center; }
+                    Text { x: 9px; width: parent.width - 38px; height: parent.height; text: "EXPORT MIDI"; color: export-touch.has-hover ? Theme.on-accent : Theme.c1; font-size: Type.label; letter-spacing: 0.8px; vertical-alignment: center; }
                     Rectangle { x: parent.width - 26px; y: 2px; width: 24px; height: 20px; background: export-touch.has-hover ? Theme.on-accent : Theme.c1; }
                     Path { x: parent.width - 19px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12; commands: "M6 1 V7.5 M3.5 5 L6 7.5 L8.5 5 M1.5 9.5 V11 H10.5 V9.5"; fill: transparent; stroke: export-touch.has-hover ? Theme.c1 : Theme.on-accent; stroke-width: 1.1px; }
                     export-touch := TipTouch { width: parent.width; height: parent.height; hint: "Write one loop as a Standard MIDI File"; clicked => { root.export-midi(); } }
@@ -2792,11 +2777,6 @@ export component AppWindow inherits Window {
                     text: "\{root.cells} STEPS · " + (Math.max(1, Math.ceil(root.cells / 16.0)) == 1 ? "1 BAR" : "\{Math.max(1, Math.ceil(root.cells / 16.0))} BARS");
                     color: Theme.text-muted; font-size: Type.caption;
                 }
-                Rectangle { width: 1px; height: 10px; background: Theme.border; }
-                Rectangle {
-                    width: 14px; height: 14px; border-width: 1px; border-color: Theme.border;
-                    Text { width: parent.width; height: parent.height; text: "R"; color: Theme.text; font-size: Type.label; horizontal-alignment: center; vertical-alignment: center; }
-                }
             }
         }
     }
@@ -2814,7 +2794,7 @@ export component AppWindow inherits Window {
             Text {
                 width: parent.width; height: parent.height; text: root.two-digit(i);
                 color: root.mode-order[i] == root.mode ? Theme.on-accent : Theme.text-muted;
-                font-size: 7px; letter-spacing: 0.4px;
+                font-size: 9px; letter-spacing: 0.4px;
                 horizontal-alignment: center; vertical-alignment: center;
             }
         }
@@ -3019,17 +2999,59 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 height: 24px;
                 Text { text: "SETTINGS"; color: Theme.c1; font-size: Type.title; font-weight: 700; vertical-alignment: center; }
-                Rectangle { width: 74px; height: 24px; border-radius: 0px; background: close-settings.has-hover ? Theme.text : Theme.control; Text { text: "CLOSE"; color: close-settings.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; } close-settings := TipTouch { hint: "Close settings"; clicked => { root.settings-open = false; } } }
+                Rectangle { width: 74px; height: 24px; border-radius: 0px; background: close-settings.has-hover ? Theme.hi : Theme.control; Text { text: "CLOSE"; color: close-settings.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; } close-settings := TipTouch { hint: "Close settings"; clicked => { root.settings-open = false; } } }
             }
             Text { text: "Click a number and type; Enter commits, Esc reverts, the wheel nudges."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
+            Text { text: "UI SCALE"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
+            Selector { width: 266px; options: ["60%", "70%", "80%", "90%", "100%"]; current: root.ui-scale-index; text-size: Type.caption; wheel-steps: false; selected(i) => { root.set-ui-scale(i); } }
+            Text { text: "Scales the whole editor view. 100% is the maximum."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Text { text: "COLOUR THEME"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             Selector { width: 266px; options: ["Amber", "Ice", "Magenta", "Cyan"]; current: root.theme-index; text-size: Type.caption; selected(i) => { root.set-theme(i); } }
+            Text { text: "MIDI EXPORT FOLDER"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
+            Rectangle {
+                height: 26px; border-radius: 0px;
+                background: Theme.control; border-width: 1px; border-color: Theme.border;
+                midi-input := TextInput {
+                    x: 6px; width: parent.width - 12px; height: parent.height;
+                    text <=> root.midi-folder; color: Theme.text; font-size: Type.caption;
+                    vertical-alignment: center;
+                    edited => { root.set-midi-folder(self.text); }
+                    accepted => { root.commit-midi-folder(self.text); }
+                    changed has-focus => {
+                        if (!midi-input.has-focus) { root.commit-midi-folder(self.text); }
+                    }
+                }
+                // Slint's TextInput has no placeholder-text, so draw the default path over
+                // an empty field instead. Text takes no pointer events, so clicks reach the input.
+                Text {
+                    x: 8px; width: parent.width - 16px; height: parent.height;
+                    text: root.midi-folder == "" && !midi-input.has-focus ? root.midi-folder-placeholder : "";
+                    color: Theme.text-muted; font-size: Type.dense;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            Rectangle {
+                height: 26px; border-radius: 4px;
+                background: root.picker-running ? Theme.control : (picker-touch.has-hover ? Theme.control-hover : Theme.control);
+                Text {
+                    x: 8px; width: parent.width - 16px; height: parent.height;
+                    text: root.picker-running ? "CHOOSING FOLDER..." : "CHOOSE FOLDER";
+                    color: root.picker-running ? Theme.text-muted : Theme.text;
+                    font-size: Type.caption; vertical-alignment: center;
+                }
+                picker-touch := TipTouch {
+                    hint: root.picker-running ? "Waiting for the system folder picker" : "Open the system folder picker";
+                    clicked => { if (!root.picker-running) { root.pick-midi-folder(); } }
+                }
+            }
+            Text { text: root.export-status != "" ? root.export-status : "Click to edit or paste with Ctrl+V; Enter applies the path. Empty uses the per-user default."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Text { text: "STARTING POINTS"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
             HorizontalLayout {
                 height: 26px; spacing: 4px;
                 for i in root.preset-names.length: Rectangle {
                     horizontal-stretch: 1; border-radius: 0px;
-                    background: preset-touch.has-hover ? Theme.text : Theme.control;
+                    background: preset-touch.has-hover ? Theme.c2 : Theme.control;
                     Text { width: parent.width; height: parent.height; text: root.preset-names[i]; color: preset-touch.has-hover ? Theme.on-accent : Theme.text; font-size: Type.caption; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
                     preset-touch := TipTouch { hint: "Load the " + root.preset-names[i] + " starting point into the host parameters"; clicked => { root.apply-preset(i); } }
                 }
@@ -3079,11 +3101,7 @@ export component AppWindow inherits Window {
                 Text { x: 8px; width: parent.width - 16px; text: root.lfo-ui ? "LFO RACK: ON" : "LFO RACK: OFF"; color: root.lfo-ui ? Theme.on-accent : Theme.text; font-size: Type.caption; vertical-alignment: center; }
                 lfo-touch := TipTouch { hint: "Show the LFO rack and enable saved LFO links"; clicked => { root.toggle-lfo-ui(); } }
             }
-            Text { text: "Shows the four LFO cells and modulation matrix. Off disables LFO modulation; saved links stay in the project."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
-            Text { text: "LFO values refresh on loop start/repeat; DAW LFOs are recommended for continuous modulation."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
-            Text { text: "UI SCALE"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
-            Selector { width: 266px; options: ["60%", "70%", "80%", "90%", "100%"]; current: root.ui-scale-index; text-size: Type.caption; selected(i) => { root.set-ui-scale(i); } }
-            Text { text: "Scales the whole editor view. 100% is the maximum."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
+            Text { text: "Four LFO cells and their links. Off disables modulation; links persist. Values refresh each loop."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             Rectangle {
                 height: 26px; border-radius: 0px;
                 background: root.reduce-motion ? Theme.c1 : (motion-touch.has-hover ? Theme.control-hover : Theme.control);
@@ -3099,45 +3117,6 @@ export component AppWindow inherits Window {
                 logging-touch := TipTouch { hint: "Write mode and parameter snapshots to nelody-seq.log"; clicked => { root.toggle-logging(); } }
             }
             Text { text: "Writes mode and parameter snapshots to nelody-seq.log in your home folder."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
-            Text { text: "MIDI EXPORT FOLDER"; color: Theme.text-muted; font-size: Type.caption; font-weight: 700; letter-spacing: 0.5px; }
-            Rectangle {
-                height: 26px; border-radius: 0px;
-                background: Theme.control; border-width: 1px; border-color: Theme.border;
-                midi-input := TextInput {
-                    x: 6px; width: parent.width - 12px; height: parent.height;
-                    text <=> root.midi-folder; color: Theme.text; font-size: Type.value;
-                    vertical-alignment: center;
-                    edited => { root.set-midi-folder(self.text); }
-                    accepted => { root.commit-midi-folder(self.text); }
-                    changed has-focus => {
-                        if (!midi-input.has-focus) { root.commit-midi-folder(self.text); }
-                    }
-                }
-                // Slint's TextInput has no placeholder-text, so draw the default path over
-                // an empty field instead. Text takes no pointer events, so clicks reach the input.
-                Text {
-                    x: 8px; width: parent.width - 16px; height: parent.height;
-                    text: root.midi-folder == "" && !midi-input.has-focus ? root.midi-folder-placeholder : "";
-                    color: Theme.text-muted; font-size: Type.value;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-            Rectangle {
-                height: 26px; border-radius: 4px;
-                background: root.picker-running ? Theme.control : (picker-touch.has-hover ? Theme.control-hover : Theme.control);
-                Text {
-                    x: 8px; width: parent.width - 16px; height: parent.height;
-                    text: root.picker-running ? "CHOOSING FOLDER..." : "CHOOSE FOLDER";
-                    color: root.picker-running ? Theme.text-muted : Theme.text;
-                    font-size: Type.caption; vertical-alignment: center;
-                }
-                picker-touch := TipTouch {
-                    hint: root.picker-running ? "Waiting for the system folder picker" : "Open the system folder picker";
-                    clicked => { if (!root.picker-running) { root.pick-midi-folder(); } }
-                }
-            }
-            Text { text: root.export-status != "" ? root.export-status : "Click to edit or paste with Ctrl+V; Enter applies the path. Empty uses the per-user default."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             // Push the contact block to the bottom of the panel; the controls stay top-aligned.
             Rectangle { vertical-stretch: 1; }
             // Credit rows are flush; this nested layout removes the inter-row spacing.
