@@ -3,6 +3,7 @@
 use crate::edits::{
     quantize_length, EditState, ACCENT_AUTO, HIT_AUTO, HIT_OFF, HIT_ON, PROB_AUTO,
 };
+use crate::folder_picker;
 use crate::globals;
 use crate::history;
 use crate::keys;
@@ -784,11 +785,35 @@ fn configured_midi_dir(stored: Option<String>) -> (String, Option<String>) {
     let Some(folder) = stored.filter(|d| !d.trim().is_empty()) else {
         return (String::new(), None);
     };
-    let folder = folder.trim().to_string();
+    let folder = normalize_folder_text(&folder);
     if is_legacy_working_directory(&folder) {
         (String::new(), Some(folder))
     } else {
         (folder, None)
+    }
+}
+
+/// Accept a path copied from either desktop style. Explorer's "Copy as path" wraps the value in
+/// quotes, and Windows reads forward slashes but its shell resolves them as a search/Documents
+/// target when opening a folder, so the setting is stored with native separators.
+fn normalize_folder_text(raw: &str) -> String {
+    normalize_folder_for(raw, cfg!(windows))
+}
+
+fn normalize_folder_for(raw: &str, windows: bool) -> String {
+    let mut text = raw.trim();
+    if text.len() >= 2 {
+        let bytes = text.as_bytes();
+        let quoted = (bytes[0] == b'"' && bytes[bytes.len() - 1] == b'"')
+            || (bytes[0] == b'\'' && bytes[bytes.len() - 1] == b'\'');
+        if quoted {
+            text = text[1..text.len() - 1].trim();
+        }
+    }
+    if windows {
+        text.replace('/', "\\")
+    } else {
+        text.to_string()
     }
 }
 
@@ -800,7 +825,7 @@ fn is_legacy_working_directory(folder: &str) -> bool {
 
 /// The folder an export writes to: an empty setting means the per-user default.
 fn export_folder(configured: &str) -> PathBuf {
-    let configured = configured.trim();
+    let configured = normalize_folder_text(configured);
     if configured.is_empty() {
         return globals::default_midi_dir();
     }
@@ -821,7 +846,34 @@ fn open_folder(path: &Path) {
     } else {
         "xdg-open"
     };
-    let _ = std::process::Command::new(opener).arg(path).spawn();
+    #[cfg(windows)]
+    {
+        // `explorer "C:/Users/..."` falls back to Documents instead of opening the folder.
+        let target = normalize_folder_text(&path.to_string_lossy());
+        let _ = std::process::Command::new(opener).arg(target).spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new(opener).arg(path).spawn();
+    }
+}
+
+/// Store a folder change from the text field or the picker, saving it as a user preference.
+/// Returns the normalized text so the caller can show exactly what exports will use.
+fn remember_midi_folder(
+    value: &str,
+    dir: &Mutex<String>,
+    touched: &AtomicBool,
+    params: &MelodyParams,
+    scale: &AtomicU32,
+) -> String {
+    let text = normalize_folder_text(value);
+    if let Ok(mut current) = dir.lock() {
+        *current = text.clone();
+    }
+    touched.store(true, Relaxed);
+    globals::save(&global_settings(params, f32::from_bits(scale.load(Relaxed)), dir, true, None));
+    text
 }
 
 #[derive(Clone, Copy)]
@@ -1182,6 +1234,8 @@ impl Editor for SlintEditor {
         let update_migrated_from = migrated_from.clone();
         let setup_midi_dir = midi_dir.clone();
         let update_midi_dir = midi_dir.clone();
+        // One system dialog at a time. Polled by the Slint timer instead of blocking the host.
+        let folder_picker_state = Arc::new(Mutex::new(None::<folder_picker::FolderPicker>));
         let mod_rects = Arc::new(Mutex::new(Vec::<ModRect>::new()));
         let edit_history = Arc::new(Mutex::new(EditHistory::default()));
         if scale > 0.0 && self.scale.load(Relaxed) == 0 { self.scale.store(scale.to_bits(), Relaxed); }
@@ -1599,12 +1653,103 @@ impl Editor for SlintEditor {
                 );
                 let weak = ui.as_weak();
                 ui.on_set_midi_folder(move |value| {
-                    let text = value.trim().to_string();
-                    if let Ok(mut current) = dir.lock() { *current = text; }
-                    touched.store(true, Relaxed);
-                    globals::save(&global_settings(&p, f32::from_bits(scale.load(Relaxed)), &dir, true, None));
+                    remember_midi_folder(&value, &dir, &touched, &p, &scale);
                     if let Some(ui) = weak.upgrade() {
                         ui.set_export_status(SharedString::new());
+                    }
+                });
+            }
+            {
+                let (p, dir, scale, touched) = (
+                    setup_params.clone(),
+                    setup_midi_dir.clone(),
+                    setup_scale.clone(),
+                    setup_folder_touched.clone(),
+                );
+                let weak = ui.as_weak();
+                ui.on_commit_midi_folder(move |value| {
+                    let text = remember_midi_folder(&value, &dir, &touched, &p, &scale);
+                    if let Some(ui) = weak.upgrade() {
+                        // Enter or leaving the field shows the path exports will actually use.
+                        if ui.get_midi_folder().as_str() != text.as_str() {
+                            ui.set_midi_folder(SharedString::from(text));
+                        }
+                        ui.set_export_status(SharedString::new());
+                    }
+                });
+            }
+            {
+                let (dir, weak) = (setup_midi_dir.clone(), ui.as_weak());
+                let picker = folder_picker_state.clone();
+                ui.on_pick_midi_folder(move || {
+                    let mut slot = picker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                    if slot.is_some() {
+                        return;
+                    }
+                    let configured = dir.lock().map(|d| d.clone()).unwrap_or_default();
+                    match folder_picker::spawn(&export_folder(&configured)) {
+                        Ok(found) => {
+                            *slot = Some(found);
+                            if let Some(ui) = weak.upgrade() {
+                                ui.set_picker_running(true);
+                                ui.set_export_status(SharedString::new());
+                            }
+                        }
+                        Err(message) => {
+                            if let Some(ui) = weak.upgrade() {
+                                ui.set_export_status(SharedString::from(message));
+                            }
+                        }
+                    }
+                });
+            }
+            {
+                let (p, dir, scale, touched) = (
+                    setup_params.clone(),
+                    setup_midi_dir.clone(),
+                    setup_scale.clone(),
+                    setup_folder_touched.clone(),
+                );
+                let picker = folder_picker_state.clone();
+                let weak = ui.as_weak();
+                ui.on_poll_midi_folder(move || {
+                    let state = {
+                        let mut slot =
+                            picker.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+                        match slot.as_mut() {
+                            Some(picker) => picker.poll(),
+                            None => return,
+                        }
+                    };
+                    if matches!(&state, folder_picker::State::Pending) {
+                        return;
+                    }
+                    if let Ok(mut slot) = picker.lock() {
+                        *slot = None;
+                    }
+                    let Some(ui) = weak.upgrade() else { return; };
+                    ui.set_picker_running(false);
+                    match state {
+                        folder_picker::State::Folder(path) => {
+                            let text = remember_midi_folder(
+                                &path.to_string_lossy(),
+                                &dir,
+                                &touched,
+                                &p,
+                                &scale,
+                            );
+                            if ui.get_midi_folder().as_str() != text.as_str() {
+                                ui.set_midi_folder(SharedString::from(text));
+                            }
+                            ui.set_export_status(SharedString::new());
+                        }
+                        folder_picker::State::Cancelled => {}
+                        folder_picker::State::Failed(message) => {
+                            ui.set_export_status(SharedString::from(format!(
+                                "Folder picker: {message}"
+                            )));
+                        }
+                        folder_picker::State::Pending => {}
                     }
                 });
             }
@@ -2019,6 +2164,46 @@ mod tests {
     fn a_legacy_working_directory_is_not_kept_as_a_choice() {
         let cwd = std::env::current_dir().unwrap().display().to_string();
         assert_eq!(configured_midi_dir(Some(cwd.clone())), (String::new(), Some(cwd)));
+    }
+
+    #[test]
+    fn folder_paths_accept_both_separator_styles() {
+        // Windows stores one native separator no matter which one was pasted.
+        assert_eq!(
+            normalize_folder_for(" C:/Users/Administrator/Desktop/ ", true),
+            r"C:\Users\Administrator\Desktop\"
+        );
+        assert_eq!(
+            normalize_folder_for(r"C:\Users\Administrator\Desktop", true),
+            r"C:\Users\Administrator\Desktop"
+        );
+        // Explorer's "Copy as path" adds quotes; pasting them must not create a folder named
+        // `"C:\...`.
+        assert_eq!(
+            normalize_folder_for("\"C:\\Users\\Administrator\\Desktop\"", true),
+            r"C:\Users\Administrator\Desktop"
+        );
+        assert_eq!(
+            normalize_folder_for("'/home/kira/Music'", false),
+            "/home/kira/Music"
+        );
+        // A backslash is a valid character in a Linux folder name, so only Windows rewrites it.
+        assert_eq!(
+            normalize_folder_for("/home/kira/odd\\name", false),
+            "/home/kira/odd\\name"
+        );
+        assert_eq!(normalize_folder_for("", true), "");
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_forward_slash_windows_folder_uses_native_separators() {
+        let folder = export_folder("C:/Users/Administrator/Desktop/");
+        assert_eq!(folder, PathBuf::from(r"C:\Users\Administrator\Desktop\"));
+        assert_eq!(
+            configured_midi_dir(Some("C:/Users/Administrator/Desktop/".into())),
+            (r"C:\Users\Administrator\Desktop\".to_string(), None)
+        );
     }
 
     #[test]

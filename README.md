@@ -177,8 +177,10 @@ instance.
   vendored Slint backend produces no accessibility tree. Keyboard operation and visible focus are
   complete; see `docs/ACCESSIBILITY.md`.
 - MIDI export writes one loop into `~/Music/nelody-seq` (`%USERPROFILE%\Music\nelody-seq` on
-  Windows) by default; the folder is editable in Settings and stored with the user settings.
-  There is no host project-path API.
+  Windows) by default; the folder can be typed, pasted with Ctrl+V or chosen with the system
+  folder picker in Settings, and is stored with the user settings. Both slash styles are accepted
+  and Windows stores the native separator, so Explorer opens the folder that was written. There
+  is no host project-path API.
 - Microtiming is step-wide and only positive delays are scheduled.
 
 ## Project layout

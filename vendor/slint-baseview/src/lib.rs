@@ -200,7 +200,36 @@ impl Drop for CurrentAdapterGuard {
 }
 
 /// Platform implementation for Slint, backed by the current baseview adapter.
-struct BaseviewSlintPlatform;
+struct BaseviewSlintPlatform {
+    /// Opened lazily on the first copy or paste. `arboard` starts one request thread for the
+    /// process on X11, so the editor must not touch this while it is only drawing.
+    clipboard: RefCell<Option<arboard::Clipboard>>,
+}
+
+impl BaseviewSlintPlatform {
+    fn new() -> Self {
+        Self { clipboard: RefCell::new(None) }
+    }
+
+    /// Run `operation` on the process-wide clipboard, opening it if needed. Clipboard errors are
+    /// reported as `None`: a copy that fails must not interrupt the editor or the host.
+    fn with_clipboard<R>(
+        &self,
+        operation: impl FnOnce(&mut arboard::Clipboard) -> Result<R, arboard::Error>,
+    ) -> Option<R> {
+        let mut slot = self.clipboard.borrow_mut();
+        if slot.is_none() {
+            match arboard::Clipboard::new() {
+                Ok(clipboard) => *slot = Some(clipboard),
+                Err(error) => {
+                    log_backend(&format!("clipboard unavailable: {error}"));
+                    return None;
+                }
+            }
+        }
+        operation(slot.as_mut()?).ok()
+    }
+}
 
 impl slint::platform::Platform for BaseviewSlintPlatform {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
@@ -211,6 +240,47 @@ impl slint::platform::Platform for BaseviewSlintPlatform {
                 .map(|a| a as Rc<dyn WindowAdapter>)
                 .ok_or_else(|| slint::PlatformError::Other("No adapter set".into()))
         })
+    }
+
+    // LOCAL PATCH: the upstream backend leaves Slint's clipboard hooks at their no-op defaults,
+    // so Ctrl+C/V/X/A silently did nothing in every TextInput. Slint asks the platform for text
+    // and arboard supplies it for the current desktop, keeping the UI code free of platform cases.
+    fn set_clipboard_text(&self, text: &str, selection: slint::platform::Clipboard) {
+        #[cfg(target_os = "linux")]
+        {
+            use arboard::{LinuxClipboardKind, SetExtLinux};
+            let kind = match selection {
+                slint::platform::Clipboard::SelectionClipboard => LinuxClipboardKind::Primary,
+                _ => LinuxClipboardKind::Clipboard,
+            };
+            self.with_clipboard(|clipboard| {
+                clipboard.set().clipboard(kind).text(text.to_owned())
+            });
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = selection;
+            self.with_clipboard(|clipboard| clipboard.set_text(text.to_owned()));
+        }
+    }
+
+    fn clipboard_text(&self, selection: slint::platform::Clipboard) -> Option<String> {
+        #[cfg(target_os = "linux")]
+        {
+            use arboard::{GetExtLinux, LinuxClipboardKind};
+            let kind = match selection {
+                slint::platform::Clipboard::SelectionClipboard => LinuxClipboardKind::Primary,
+                _ => LinuxClipboardKind::Clipboard,
+            };
+            self.with_clipboard(|clipboard| clipboard.get().clipboard(kind).text())
+                .filter(|text| !text.is_empty())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = selection;
+            self.with_clipboard(|clipboard| clipboard.get_text())
+                .filter(|text| !text.is_empty())
+        }
     }
 }
 
@@ -726,7 +796,7 @@ where
 
         // Install our platform on first open; ignored (Err) on subsequent
         // opens since Slint only allows setting the platform once per process.
-        if let Err(error) = slint::platform::set_platform(Box::new(BaseviewSlintPlatform)) {
+        if let Err(error) = slint::platform::set_platform(Box::new(BaseviewSlintPlatform::new())) {
             // Slint permits one process-global platform. An existing platform can be
             // expected when another instance already initialized this backend; record it
             // so a host-specific platform conflict is diagnosable.

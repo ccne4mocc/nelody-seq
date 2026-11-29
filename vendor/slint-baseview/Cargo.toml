@@ -38,6 +38,10 @@ default = []
 name = "slint_baseview"
 path = "src/lib.rs"
 
+[dependencies.arboard]
+version = "3.7"
+default-features = false
+
 [dependencies.baseview]
 version = "0.1.1"
 features = ["opengl"]

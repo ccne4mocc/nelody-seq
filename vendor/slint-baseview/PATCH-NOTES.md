@@ -1,6 +1,6 @@
 # slint-baseview (vendored patch)
 
-This is a copy of `slint-baseview` 0.1.0 from crates.io with three local changes, each marked
+This is a copy of `slint-baseview` 0.1.0 from crates.io with four local changes, each marked
 in `src/lib.rs` with a `LOCAL PATCH` or explanatory comment.
 
 ## Why it is vendored
@@ -49,6 +49,15 @@ dispatching the Slint pointer event.
 `WindowEvent::Focused` and `Unfocused` from baseview were previously ignored, so Slint's
 window never learned that it was active. They now dispatch
 `WindowEvent::WindowActiveChanged(true/false)`.
+
+### 4. System clipboard
+
+Slint's `TextInput` implements Ctrl+C/V/X/A by calling the platform's `clipboard_text` and
+`set_clipboard_text` hooks. The upstream backend leaves both at Slint's no-op defaults, so every
+text field in the editor silently ignored copy and paste — including the MIDI export folder.
+The platform now forwards those hooks to `arboard`, which owns the selection on X11 and uses the
+native clipboard API on Windows. The primary selection is mapped to the X11 primary clipboard so
+middle-click paste keeps working.
 
 ## Removing this
 

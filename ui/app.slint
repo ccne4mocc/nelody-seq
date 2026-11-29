@@ -1044,6 +1044,8 @@ export component AppWindow inherits Window {
     in property <string> credit-github: "";
     in-out property <string> midi-folder: "";
     in property <string> midi-folder-placeholder: "";
+    // Rust owns a child process while the system folder chooser is open; the timer below polls it.
+    in-out property <bool> picker-running: false;
     // DAW track hosting this instance; empty when the host does not report one.
     in property <string> track-name: "";
     // Any text field with keyboard focus. Rust reads this each frame (see `keys.rs`).
@@ -1264,6 +1266,9 @@ export component AppWindow inherits Window {
     callback randomize-pressed();
     callback toggle-scope(int);
     callback set-midi-folder(string);
+    callback commit-midi-folder(string);
+    callback pick-midi-folder();
+    callback poll-midi-folder();
     callback export-midi();
     callback toggle-reduce-motion();
 
@@ -1516,6 +1521,12 @@ export component AppWindow inherits Window {
             interval: 4s;
             running: root.mod-status != "";
             triggered => { root.mod-status = ""; }
+        }
+        // The native chooser is a child process; poll it while it is open instead of blocking.
+        Timer {
+            interval: 200ms;
+            running: root.picker-running;
+            triggered => { root.poll-midi-folder(); }
         }
 
     VerticalLayout {
@@ -2341,7 +2352,10 @@ export component AppWindow inherits Window {
                     text <=> root.midi-folder; color: Theme.text; font-size: Type.value;
                     vertical-alignment: center;
                     edited => { root.set-midi-folder(self.text); }
-                    accepted => { root.set-midi-folder(self.text); }
+                    accepted => { root.commit-midi-folder(self.text); }
+                    changed has-focus => {
+                        if (!midi-input.has-focus) { root.commit-midi-folder(self.text); }
+                    }
                 }
                 // Slint's TextInput has no placeholder-text, so draw the default path over
                 // an empty field instead. Text takes no pointer events, so clicks reach the input.
@@ -2353,7 +2367,21 @@ export component AppWindow inherits Window {
                     overflow: elide;
                 }
             }
-            Text { text: root.export-status != "" ? root.export-status : "Click to edit; empty uses the per-user default."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
+            Rectangle {
+                height: 26px; border-radius: 4px;
+                background: root.picker-running ? Theme.control : (picker-touch.has-hover ? Theme.control-hover : Theme.control);
+                Text {
+                    x: 8px; width: parent.width - 16px; height: parent.height;
+                    text: root.picker-running ? "CHOOSING FOLDER..." : "CHOOSE FOLDER";
+                    color: root.picker-running ? Theme.text-muted : Theme.text;
+                    font-size: Type.caption; vertical-alignment: center;
+                }
+                picker-touch := TipTouch {
+                    hint: root.picker-running ? "Waiting for the system folder picker" : "Open the system folder picker";
+                    clicked => { if (!root.picker-running) { root.pick-midi-folder(); } }
+                }
+            }
+            Text { text: root.export-status != "" ? root.export-status : "Click to edit or paste with Ctrl+V; Enter applies the path. Empty uses the per-user default."; color: Theme.text-muted; font-size: Type.value; wrap: word-wrap; }
             // Push the contact block to the bottom of the panel; the controls stay top-aligned.
             Rectangle { vertical-stretch: 1; }
             // Credit rows are flush; this nested layout removes the inter-row spacing.

@@ -197,8 +197,10 @@ same tick, so a retrigger cannot cut the incoming note. With `nts` on the file a
 `bend_range` as RPN 0 and a 14-bit pitch bend before every note, plus a centred bend at the
 loop end so one iteration cannot leak its detune into the next. The EXPORT MIDI button sits in the
 bottom-right corner of the main window, under the MIDI history; its status line sits beside
-it. Settings keeps only the export folder, stored in user-global settings, created if missing,
-and opened after a successful write. An empty setting follows a writable per-user default
+it. Settings keeps only the export folder, typed, pasted or chosen with the system folder picker,
+normalized to the host OS's separators (`C:/...` becomes `C:\...` on Windows), stored in
+user-global settings, created if missing, and opened after a successful write. An empty setting
+follows a writable per-user default
 (`~/Music/nelody-seq`, `%USERPROFILE%\Music\nelody-seq` on Windows); a stored path equal to the
 current process working directory (the value 1.0.x persisted on close) is treated as unset, and a
 folder that cannot be written falls back to the per-user default and then the system temp folder.

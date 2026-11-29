@@ -13,6 +13,13 @@
   exposes note rectangles for precise pointer hit-testing.
 - A 2px orange tick marks manually pitched notes; the status strip reports
   `PITCH <note> (manual)`.
+- Text fields now support the system clipboard: Ctrl+C/Ctrl+V/Ctrl+X/select-all work in the
+  parameter editors and the MIDI export folder, and clicking the editor claims keyboard focus in
+  parented host windows so pasted text arrives.
+- Settings can open the system folder picker for the MIDI export folder (`zenity`/`kdialog` on
+  Linux, PowerShell's folder dialog on Windows). The field still accepts typed and pasted paths.
+- Windows accepts `C:/Users/...` and `C:\Users\...` in the export folder, stores the native
+  separator, and opens the written folder instead of Explorer's Documents fallback.
 
 ## 1.0.3 — UI polish
 
