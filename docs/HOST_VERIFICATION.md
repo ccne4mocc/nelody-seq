@@ -20,10 +20,16 @@ the 1.0.0 code and have not been re-run for 1.0.6.
 |---|---|---|
 | `cargo test --lib` | **pass** | 220 passed, 2 ignored (2026-11-29, Rust 1.99). |
 | Carla CLAP discovery | **pass** | `carla-discovery-native CLAP target/bundled/nelody-seq.clap` reports name `nelody seq`, label `com.nelodyseq.nelodyseq`, category `utility`, 75 input parameters and one MIDI out. |
-| Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
+| Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker, category `synth` and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
 | CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-29). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
 | Shared-library resolution | **pass** | `ldd -r` on the `.clap` and VST3 `.so`: no unresolved symbols or missing libraries. Hard dependencies are libc/libm/libgcc/libfontconfig plus their transitive libraries. |
 | VST3 validator | not run | `pluginval` is not installed on the test machine. |
+
+Category note: Carla reports `utility` for CLAP (`note-effect`) and `synth` for VST3
+(`Instrument|Tools`). This is intentional. VST3 has no note-effect category, and the SDK defines
+`Instrument` as "effect used as instrument (sound generator), not as insert"; Carla's SYNTH bucket
+includes generators. Do not switch the VST3 category to `Fx` without a host re-test: an insert
+category can change MIDI routing.
 
 ## Manual host matrix
 
