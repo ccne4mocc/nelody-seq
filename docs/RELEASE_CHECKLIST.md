@@ -29,7 +29,7 @@ Run this against a clean checkout of the release commit. Record host/API/OS resu
 
 - [ ] Plug-in scan completes and the plug-in appears under the expected name/vendor.
 - [ ] Load into an instrument track routed to a mono synth.
-- [ ] Editor opens at the fixed 860×840 size and is not clipped.
+- [ ] Editor opens at the selected 60–100% scale (default 100%) without clipping.
 - [ ] Editor closes and reopens; no stale text focus or stuck notes.
 - [ ] Mode changes, Generate, Randomize and Randomize scope work.
 - [ ] Host automation moves `mode`, `steps`, `density`, `gate`, `root` and `scale`.

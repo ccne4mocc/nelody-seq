@@ -145,7 +145,7 @@ parameter faders, and a signal band along the foot that records what the algorit
 phosphor is the only saturated light in the room; the rest is graphite, hairline rules and measured
 type.
 
-The fixed 860×840 instrument is divided by work, not by cards: a 34px generator tick rail, a 58px
+The 860×840 instrument (at 100%) is divided by work, not by cards: a 34px generator tick rail, a 58px
 two-row header, a 318px phase field beside a 470px parameter rack, a 24px function strip, the
 signal band and a 34px utility footer over one status strip. The field owns the air. The rack is
 deliberately dense; it is read down the column like an instrument panel, not scanned like a
@@ -228,7 +228,7 @@ label, so the rack reads down the column.
 
 ## Layout
 
-A fixed 860×840 logical-pixel window. The host supplies the frame; there are no breakpoints and no
+An 860×840 logical-pixel canvas at 100%. The host supplies the frame; there are no breakpoints and no
 responsive reflow. A 34px tick rail runs the full height at the left. The content column is inset
 16px from the rail and 14px from the right edge. Top to bottom: a 58px header, a 1px rule, 6px of
 air, a 380px work row, a 24px function strip, 4px of air, the signal band (about 292px at the

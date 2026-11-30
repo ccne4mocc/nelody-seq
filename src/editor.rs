@@ -730,9 +730,10 @@ fn write_midi_file(p: &MelodyParams, bpm: f64, folder: &str) -> Result<(PathBuf,
     };
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
+        .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let name = format!("nelody-seq-{stamp}.mid");
+    // The process id separates instances; nanoseconds keep repeated exports distinct.
+    let name = format!("nelody-seq-{stamp}-{}.mid", std::process::id());
     let bytes = midi_export::smf(&pattern, p, &settings);
     write_with_fallback(
         &configured,
@@ -2350,7 +2351,7 @@ mod tests {
 
     #[test]
     fn a_stored_export_folder_is_kept_verbatim() {
-        let stored = r"C:\Users\kira\Music\nelody seq".to_string();
+        let stored = r"C:\Users\user\Music\nelody seq".to_string();
         assert_eq!(configured_midi_dir(Some(stored.clone())), (stored.clone(), None));
         assert_eq!(export_folder(&stored), PathBuf::from(&stored));
         assert_eq!(configured_midi_dir(None), (String::new(), None));
@@ -2398,13 +2399,13 @@ mod tests {
             r"C:\Users\Administrator\Desktop"
         );
         assert_eq!(
-            normalize_folder_for("'/home/kira/Music'", false),
-            "/home/kira/Music"
+            normalize_folder_for("'/home/user/Music'", false),
+            "/home/user/Music"
         );
         // A backslash is a valid character in a Linux folder name, so only Windows rewrites it.
         assert_eq!(
-            normalize_folder_for("/home/kira/odd\\name", false),
-            "/home/kira/odd\\name"
+            normalize_folder_for("/home/user/odd\\name", false),
+            "/home/user/odd\\name"
         );
         assert_eq!(normalize_folder_for("", true), "");
     }

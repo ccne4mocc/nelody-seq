@@ -14,7 +14,7 @@ row back to its reference instead of guessing. Two references feed nelody seq:
 ## Where each mode came from
 
 The `Mode` enum in `src/modes.rs` is one list for host, generators and views. Acid starts at
-index 14 because the melody modes build the non-acid half of that split.
+index 25 because the melody modes build the non-acid half of that split.
 
 ### Category summary
 

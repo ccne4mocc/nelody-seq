@@ -531,7 +531,6 @@ impl<T: slint::ComponentHandle> SlintWindowHandler<T> {
 impl<T: slint::ComponentHandle> baseview::WindowHandler for SlintWindowHandler<T> {
     fn on_frame(&mut self, window: &mut baseview::Window) {
         // Make the GL context current for this frame.
-        log_backend("on_frame: entered");
         let Some(gl_context) = window.gl_context() else {
             log_backend("ERROR: baseview window has no OpenGL context");
             return;

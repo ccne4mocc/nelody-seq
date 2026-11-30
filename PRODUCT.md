@@ -29,14 +29,14 @@ Thirty bounded generators and a microtonal tuning model drive one history record
 piano-roll loop editor. The preview, the MIDI export and the audio scheduler all pass through the same
 `sequence::generate()` + `pitch_for()` path, so what is drawn is what is heard and what is saved.
 No neighbouring desktop sequencer exposes this many named algorithms, non-12-TET pitch as pitch
-bend, and an editable event history in a single fixed editor.
+bend, and an editable event history in a single editor.
 
 ## Operating Context
 
 - Hosted in a DAW as a VST3 or CLAP MIDI effect; routed to a downstream mono synth, so the plug-in
   emits notes and produces no sound of its own.
-- The editor is a fixed 860x840 logical-pixel window supplied by the host, opened and closed
-  repeatedly on a dark studio screen, often at 1x on a laptop.
+- The editor is an 860x840 logical-pixel canvas supplied by the host, scaled 60–100% in Settings,
+  opened and closed repeatedly on a dark studio screen, often at 1x on a laptop.
 - Both hands are usually on the DAW: transport, a MIDI keyboard, automation lanes. Keyboard access
   and quick reads matter more than dense pointer work.
 - A loop is usually short (1-64 steps, up to 256); the line is auditioned against a playing
@@ -55,11 +55,13 @@ bend, and an editable event history in a single fixed editor.
 - The history band is the record; the LOOP piano roll is the editor: hit/rest, probability, accent,
   ratchet, microtiming, gate length and absolute pitch overrides; undo/redo; persisted in project
   state.
-- MIDI export uses the same generation path as playback.
+- MIDI export uses the same generator and pitch path as playback with base parameter values;
+  runtime LFO modulation is not baked into the export.
 - Real-time safety binds the audio thread: no allocation, file or network I/O, mutex or GUI work.
   The UI may not be required for the plug-in to keep producing correct MIDI.
-- The editor cannot resize; the host supplies the 860x840 window. There is no webview and no font
-  asset ships with the plug-in.
+- The editor canvas is 860x840 at 100%; the host supplies the frame and Settings scales the whole
+  editor to 60–100%. There is no free-form resize, no webview and no font asset ships with the
+  plug-in.
 - Keyboard operation is complete (Tab/Shift+Tab, Space/Enter, G/R/S/Esc). Screen-reader support is
   a decided, unscheduled gap; roles and labels are declared but the vendored backend emits no
   accessibility tree.

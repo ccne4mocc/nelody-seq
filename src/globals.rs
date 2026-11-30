@@ -108,7 +108,25 @@ pub(crate) fn save(settings: &GlobalSettings) {
         }
     }
     if let Ok(json) = serde_json::to_string_pretty(settings) {
-        let _ = std::fs::write(path, json);
+        // Write a unique temporary file and rename it over the target. Two open editors can then
+        // never interleave a half-written settings.json, and a reader sees the old or new file.
+        static TMP_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = path.with_file_name(format!(
+            "{}.{}.{}.tmp",
+            path.file_name().and_then(|name| name.to_str()).unwrap_or("settings.json"),
+            std::process::id(),
+            seq
+        ));
+        if std::fs::write(&tmp, &json).is_ok() {
+            if std::fs::rename(&tmp, &path).is_err() {
+                // Keep the last settings even on filesystems where rename-over-existing fails.
+                let _ = std::fs::write(&path, json);
+                let _ = std::fs::remove_file(&tmp);
+            }
+        } else {
+            let _ = std::fs::remove_file(&tmp);
+        }
     }
 }
 
@@ -196,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_default_midi_folder_is_user_space_and_plugin_specific() {
-        let home = std::env::temp_dir().join("home").join("kira");
+        let home = std::env::temp_dir().join("home").join("user");
         assert_eq!(
             midi_dir_for_home(Some(home.clone())),
             Some(home.join("Music").join(env!("CARGO_PKG_NAME")))
@@ -217,11 +235,11 @@ mod tests {
 
     #[test]
     fn an_existing_settings_value_keeps_its_export_folder() {
-        let json = r#"{"theme":2,"scale":1.0,"midi_dir":"C:\\Users\\kira\\Music\\nelody-seq"}"#;
+        let json = r#"{"theme":2,"scale":1.0,"midi_dir":"C:\\Users\\user\\Music\\nelody-seq"}"#;
         let mut settings: GlobalSettings = serde_json::from_str(json).unwrap();
         assert_eq!(
             settings.midi_dir.as_deref(),
-            Some(r"C:\Users\kira\Music\nelody-seq")
+            Some(r"C:\Users\user\Music\nelody-seq")
         );
         settings.theme = Some(1);
         let round_tripped = serde_json::to_string(&settings).unwrap();
@@ -229,7 +247,7 @@ mod tests {
         assert_eq!(back.theme, Some(1));
         assert_eq!(
             back.midi_dir.as_deref(),
-            Some(r"C:\Users\kira\Music\nelody-seq")
+            Some(r"C:\Users\user\Music\nelody-seq")
         );
 
         let custom = String::from(r"D:\Exports\nelody");

@@ -1407,7 +1407,9 @@ impl Plugin for NelodySeq {
                     // A per-step length replaces the global gate. A ratchet gate is still capped
                     // to its own substep spacing, so a retrigger cannot overlap the next substep.
                     let gate_frac = self.edit_view.length_at(idx).unwrap_or(schedule_note.gate);
-                    let lane_len = step_len / self.subdivisions.max(1) as f64;
+                    // Cap a ratchet to its own substep spacing, not to the scheduler's internal
+                    // 12-subdivision tick. Export uses the same 0.9 / ratchet rule.
+                    let lane_len = step_len / ratchet as f64;
                     let gate_beats = if ratchet > 1 {
                         (gate_frac as f64 * step_len).min(lane_len * 0.9)
                     } else {
@@ -1664,7 +1666,7 @@ mod tests {
     #[test]
     fn cyan_is_the_default_theme() {
         assert_eq!(MelodyParams::default().theme.value(), Theme::Forest);
-        assert_eq!(contact::VERSION, "1.0.6");
+        assert_eq!(contact::VERSION, "1.0.7");
     }
 
     #[test]
@@ -2189,6 +2191,18 @@ mod tests {
         for (i, at) in first.iter().enumerate() {
             let expected = i as f64 * 5512.5 / 3.0;
             assert!((*at as f64 - expected).abs() <= 1.5, "ratchet {i} at {at}, expected {expected}");
+        }
+        let offs: Vec<u64> = ctx
+            .note_offs()
+            .into_iter()
+            .filter(|(at, _)| (*at as f64) < 6000.0)
+            .map(|(at, _)| at)
+            .collect();
+        assert_eq!(offs.len(), 3, "expected three ratchet note-offs, got {offs:?}");
+        for (i, at) in offs.iter().enumerate() {
+            let onset = i as f64 * 5512.5 / 3.0;
+            let expected = onset + 0.9 * 5512.5 / 3.0;
+            assert!((*at as f64 - expected).abs() <= 2.0, "ratchet {i} off at {at}, expected {expected}");
         }
     }
 

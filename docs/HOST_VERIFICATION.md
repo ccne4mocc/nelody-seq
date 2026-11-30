@@ -6,25 +6,25 @@ combination. Everything else is **untested**, even when the plug-in bundles and 
 
 ## Build under test
 
-- Version: 1.0.6
+- Version: 1.0.7
 - Bundles: `target/bundled/nelody-seq.clap`, `target/bundled/nelody-seq.vst3`
 - Build command: `cargo xtask bundle nelody-seq --release`
-- Date: 2026-11-29
+- Date: 2026-11-30
 
-The automated checks below were re-run for 1.0.6. The manual host rows were re-run by hand
-against the 1.0.6 bundles on 2026-11-29: Windows 11 with the MinGW build and CachyOS Linux with
-the native build. The `Build` workflow uploads an MSVC build instead, which has still not been
-loaded on real Windows.
+`cargo test`, `clap-validator` and `ldd -r` were re-run for 1.0.7. The manual host rows were last
+run by hand against the 1.0.6 bundles on 2026-11-29: Windows 11 with the MinGW build and CachyOS
+Linux with the native build. They were not repeated for 1.0.7. The `Build` workflow uploads an
+MSVC build instead, which has still not been loaded on real Windows.
 
 ## Automated checks
 
 | Check | Result | Notes |
 |---|---|---|
-| `cargo test --lib` | **pass** | 222 passed, 3 ignored (2026-11-29, Rust 1.99). |
-| Carla CLAP discovery | **pass** | `carla-discovery-native CLAP target/bundled/nelody-seq.clap` reports name `nelody seq`, label `com.nelodyseq.nelodyseq`, category `utility`, 75 input parameters and one MIDI out. |
-| Carla VST3 discovery | **pass** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker, category `synth` and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. |
-| CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-29). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
-| Shared-library resolution | **pass** | `ldd -r` on the `.clap` and VST3 `.so`: no unresolved symbols or missing libraries. Hard dependencies are libc/libm/libgcc/libfontconfig plus their transitive libraries. |
+| `cargo test --lib` | **pass** | 223 passed, 3 ignored (2026-11-30, Rust 1.99). |
+| Carla CLAP discovery | **pass (1.0.6)** | `carla-discovery-native CLAP target/bundled/nelody-seq.clap` reports name `nelody seq`, label `com.nelodyseq.nelodyseq`, category `utility`, 75 input parameters and one MIDI out. Not re-run for 1.0.7. |
+| Carla VST3 discovery | **pass (1.0.6)** | `carla-discovery-native VST3 target/bundled/nelody-seq.vst3` reports name `nelody seq`, label, maker, category `synth` and 75 input parameters. Requires the pinned nice-plug fork that defers activation until `setupProcessing()`. Not re-run for 1.0.7. |
+| CLAP validator | **pass** | `clap-validator 0.4.1`: **33 passed, 0 failed, 11 skipped** (2026-11-30, 1.0.7 bundle). The pinned nice-plug fork bounds malformed state lengths and rescans parameter values after a state load. |
+| Shared-library resolution | **pass** | `ldd -r` on the `.clap` and VST3 `.so`: no unresolved symbols or missing libraries (2026-11-30, 1.0.7 bundle). Hard dependencies are libc/libm/libgcc/libfontconfig plus their transitive libraries. |
 | VST3 validator | not run | `pluginval` is not installed on the test machine. |
 
 Category note: Carla reports `utility` for CLAP (`note-effect`) and `synth` for VST3

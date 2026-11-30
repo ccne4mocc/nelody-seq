@@ -280,9 +280,9 @@ variation comes from Generate, Randomize and the knobs.
   `lfo1_links`…`lfo4_links` masks travel with the DAW project. Link masks are not host
   parameters, so they are persisted but not automatable.
 - **User-global settings** live in `src/globals.rs` at `$XDG_CONFIG_HOME/nelody-seq/settings.json`
-  (or `$HOME/.config/nelody-seq/settings.json`, `%APPDATA%` on Windows): theme, editor scale and
-  MIDI export folder only. The export folder stays unset unless the user chooses one, so it
-  follows the per-user default. Loaded at editor open, written on a 750 ms debounce and forced on
+  (or `$HOME/.config/nelody-seq/settings.json`, `%APPDATA%` on Windows): theme, editor scale,
+  LFO rack visibility, reduced motion and MIDI export folder. The export folder stays unset unless
+  the user chooses one, so it follows the per-user default. Loaded at editor open, written on a 750 ms debounce and forced on
   editor close. The fresh default is the **Cyan** phosphor stock (the `forest` enum id, kept so
   existing projects load); a stored global theme or the project's `theme` parameter overrides it.
 - **The MIDI history ring is not persisted**: it is performance state, cleared by a restart.
@@ -296,8 +296,9 @@ variation comes from Generate, Randomize and the knobs.
   The piano roll uses it for the signal x-ray: holding a roll column lights the matching marks,
   and holding a mark outlines that step's ghost occurrences in the roll (`history-probe`). The
   cache the pointer probe reads is rebuilt in `push_view`, never derived from the rendered model.
-- The editor layout is fixed at 860×840 and the window never resizes; the extra rows are the
-  utility footer and the bottom status strip.
+- The editor canvas is 860×840 at 100% and has no free-form resize; Settings can scale it to
+  60–100%, and the optional LFO rack adds 94px of height. The extra rows are the utility footer
+  and the bottom status strip.
 - The mode panel has seven path slots: `edges` (framing), `fills` (translucent polygons),
   `solid` (strong polygons), `slid` and `jumped` (acid tone classes), `lines` (contours) and
   `hand` (playhead). Acid piano-roll notes are routed by one precedence rule — octave jump,

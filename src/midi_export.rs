@@ -119,8 +119,14 @@ pub(crate) fn smf(pattern: &Pattern, p: &MelodyParams, settings: &ExportSettings
     }
     let loop_end = to_tick(loop_steps * step_len);
     if nts {
-        // The loop must not end carrying the last note's bend into the next iteration.
-        events.push(Event { tick: loop_end, order: 7, data: [0xE0 | CHANNEL, 0x00, 0x40] });
+        // Recentre after the last note-off, not at the loop boundary: a slide on the final
+        // step is held past the boundary as the safety overlap.
+        let tail = events.iter().map(|event| event.tick).max().unwrap_or(0);
+        events.push(Event {
+            tick: loop_end.max(tail),
+            order: 7,
+            data: [0xE0 | CHANNEL, 0x00, 0x40],
+        });
     }
     events.sort_unstable_by(|a, b| {
         a.tick.cmp(&b.tick).then(a.order.cmp(&b.order)).then(a.data.cmp(&b.data))
@@ -353,6 +359,22 @@ mod tests {
         assert_eq!(last.0, 480, "loop end in ticks");
         let note_off_at = events.iter().rev().find(|(_, e)| e[0] == 0x80).unwrap().0;
         assert!(note_off_at <= last.0);
+    }
+
+    #[test]
+    fn bend_recentre_follows_a_slide_tail_past_the_loop_end() {
+        let (mut pattern, p, settings) = detuned_setup(2, 40.0);
+        pattern.hit[0] = true;
+        pattern.hit[3] = true;
+        pattern.slide[3] = true;
+        let bytes = smf(&pattern, &p, &settings);
+        let events = all_events(&bytes[22..]);
+        let last = events.last().copied().unwrap();
+        assert_eq!(last.1, [0xE0, 0x00, 0x40], "the final bend must be centred");
+        // Step 3 starts at 360 ticks and slides to step 0 next loop with a half-step overlap.
+        assert_eq!(last.0, 540, "recentre must follow the slide tail");
+        let note_off = events.iter().rev().find(|(_, e)| e[0] == 0x80).unwrap();
+        assert_eq!(note_off.0, 540, "note-off ticks {note_off:?}");
     }
 
     #[test]

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.7 — Playback parity and release hygiene
+
+- Ratchet gates now use their own substep spacing (`0.9 / ratchet` of a step) in the scheduler,
+  matching MIDI export; the previous 1/12-step cap made playback much shorter than the file.
+- A pitch-bend recentre at the end of a one-loop export now follows the final slide tail instead
+  of resetting while the last note is still sounding.
+- The release workflow waits for the Linux/Windows test jobs and the MSRV check before bundling,
+  so a failed test cannot publish a release.
+- Global settings are written through a unique temporary file and renamed into place, preventing
+  two open editors from leaving a truncated `settings.json`.
+- MIDI export filenames include the process id and nanosecond timestamp, so two instances cannot
+  overwrite each other's file.
+- The vendored editor backend no longer writes a debug line to the temp directory on every frame.
+- Documentation and repository cleanup: corrected the resize/scale contract, settings list, Acid
+  index and verification notes; untracked the local `.impeccable/` design-tool state; replaced
+  personal test-fixture paths with neutral names.
+
 ## 1.0.6 — Mode order
 
 - **Host mode order.** The Generation Mode enum now follows the grouped side-list order: 01
