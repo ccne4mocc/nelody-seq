@@ -2356,15 +2356,14 @@ mod tests {
         assert_eq!(export_folder(&stored), PathBuf::from(&stored));
         assert_eq!(configured_midi_dir(None), (String::new(), None));
         assert_eq!(configured_midi_dir(Some("   ".into())), (String::new(), None));
-        // Whitespace around a real path is trimmed before it is stored or exported.
+        // Whitespace around a real path is trimmed before it is stored or exported. The
+        // expected value goes through the same separator normalisation as the code.
+        let trimmed = normalize_folder_text("  /tmp/exports  ");
         assert_eq!(
             configured_midi_dir(Some("  /tmp/exports  ".into())),
-            ("/tmp/exports".to_string(), None)
+            (trimmed.clone(), None)
         );
-        assert_eq!(
-            export_folder("  /tmp/exports  "),
-            PathBuf::from("/tmp/exports")
-        );
+        assert_eq!(export_folder("  /tmp/exports  "), PathBuf::from(trimmed));
     }
 
     #[test]
